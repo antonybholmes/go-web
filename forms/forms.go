@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
@@ -13,7 +14,10 @@ import (
 
 type (
 	FormParser struct {
-		maxBody int64
+		maxBytes int64
+		once     sync.Once
+
+		parseErr error
 	}
 
 	FormFile struct {
@@ -25,23 +29,49 @@ type (
 	}
 )
 
-func NewFormParser(maxBody int64) *FormParser {
-	return &FormParser{maxBody: maxBody}
+const (
+	MaxBytes       = 10 << 20 // 10 MB
+	bodyLimitedKey = "formparser.bodyLimited"
+)
+
+func NewFormParser() *FormParser {
+	return &FormParser{maxBytes: MaxBytes}
+}
+
+func (p *FormParser) MaxBytes() int64 {
+	return p.maxBytes
+}
+
+func (p *FormParser) SetMaxBody(maxBytes int64) *FormParser {
+	p.maxBytes = maxBytes
+	return p
+}
+
+func (p *FormParser) ensureParsed(c *gin.Context) (*multipart.Form, error) {
+	if _, exists := c.Get(bodyLimitedKey); !exists {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, p.maxBytes)
+		c.Set(bodyLimitedKey, true)
+	}
+	return c.MultipartForm() // Go caches the result on c.Request.MultipartForm after the 1st call
+}
+
+func (p *FormParser) Field(c *gin.Context, field string) (string, error) {
+	if _, err := p.ensureParsed(c); err != nil {
+		return "", err // Surfaces *http.MaxBytesError immediately
+	}
+
+	return c.PostForm(field), nil
 }
 
 // Get all files with same name, e.g. images
-func (h *FormParser) GetFormFileGroup(c *gin.Context, field string) ([]*FormFile, func(), error) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, h.maxBody)
-
-	form, err := c.MultipartForm()
+func (p *FormParser) GetFormFileGroup(c *gin.Context, field string) ([]*FormFile, func(), error) {
+	form, err := p.ensureParsed(c)
 
 	if err != nil {
-		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			return nil, nil, errors.New("request body too large")
-		}
-		return nil, nil, errors.New("a multipart file field named " + field + " is required")
-
+		return nil, nil, err // Surfaces *http.MaxBytesError immediately instead of hiding it!
 	}
+
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, p.maxBytes)
 
 	files := form.File[field]
 
@@ -60,14 +90,14 @@ func (h *FormParser) GetFormFileGroup(c *gin.Context, field string) ([]*FormFile
 		}
 
 		if !ValidMetadata(file.Filename, 1024) || !ValidMetadata(contentType, 255) {
-			form.RemoveAll()
+			c.Request.MultipartForm.RemoveAll()
 			return nil, nil, errors.New("invalid file metadata")
 		}
 
 		openedFile, err := file.Open()
 
 		if err != nil {
-			form.RemoveAll()
+			c.Request.MultipartForm.RemoveAll()
 			return nil, nil, err
 		}
 
@@ -86,14 +116,16 @@ func (h *FormParser) GetFormFileGroup(c *gin.Context, field string) ([]*FormFile
 				_ = ff.Content.Close()
 			}
 		}
-		_ = form.RemoveAll()
+		_ = c.Request.MultipartForm.RemoveAll()
 	}
 
 	return formFiles, cleanup, nil
 }
 
-func (h *FormParser) GetFormFile(c *gin.Context, field string) (*FormFile, error) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, h.maxBody)
+func (p *FormParser) GetFormFile(c *gin.Context, field string) (*FormFile, error) {
+	if _, err := p.ensureParsed(c); err != nil {
+		return nil, err // Surfaces *http.MaxBytesError immediately
+	}
 
 	file, err := c.FormFile(field)
 
@@ -106,9 +138,9 @@ func (h *FormParser) GetFormFile(c *gin.Context, field string) (*FormFile, error
 	}
 
 	// // clean up but seems unnecessary if no multipart form was created
-	// if c.Request.MultipartForm != nil {
+	// if p.c.Request.MultipartForm != nil {
 	// 	defer func() {
-	// 		if err := c.Request.MultipartForm.RemoveAll(); err != nil {
+	// 		if err := p.c.Request.MultipartForm.RemoveAll(); err != nil {
 	// 			log.Error().Msgf("remove multipart temporary files: %v", err)
 	// 		}
 	// 	}()
@@ -148,11 +180,11 @@ func (h *FormParser) GetFormFile(c *gin.Context, field string) (*FormFile, error
 }
 
 // GetFormFiles returns the requested multipart files in the order of the field names.
-func (h *FormParser) GetFormFiles(c *gin.Context, fields ...string) ([]*FormFile, error) {
+func (p *FormParser) GetFormFiles(c *gin.Context, fields ...string) ([]*FormFile, error) {
 	formFiles := make([]*FormFile, 0, len(fields))
 
 	for _, field := range fields {
-		formFile, err := h.GetFormFile(c, field)
+		formFile, err := p.GetFormFile(c, field)
 		if err != nil {
 			return nil, err
 		}
@@ -164,11 +196,11 @@ func (h *FormParser) GetFormFiles(c *gin.Context, fields ...string) ([]*FormFile
 }
 
 // GetFormFileMap returns the requested multipart files keyed by field name.
-func (h *FormParser) GetFormFileMap(c *gin.Context, fields ...string) (map[string]*FormFile, error) {
+func (p *FormParser) GetFormFileMap(c *gin.Context, fields ...string) (map[string]*FormFile, error) {
 	fileMap := make(map[string]*FormFile, len(fields))
 
 	for _, field := range fields {
-		formFile, err := h.GetFormFile(c, field)
+		formFile, err := p.GetFormFile(c, field)
 		if err != nil {
 			return nil, err
 		}
