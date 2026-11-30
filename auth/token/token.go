@@ -41,7 +41,7 @@ type (
 		//Roles       []*Role   `json:"roles,omitempty"`
 		Permissions        []string `json:"p,omitempty"`
 		PermissionsVersion int      `json:"pv,omitempty"`
-		RedirectUrl        string   `json:"redirectUrl,omitempty"`
+		Url                string   `json:"url,omitempty"`
 		Type               string   `json:"t"`
 	}
 
@@ -275,7 +275,7 @@ func (tc *TokenCreator) MakeVerifyEmailToken(c *gin.Context, authUser *auth.Auth
 	claims := AuthUserJwtClaims{
 		Data:             authUser.Name,
 		Type:             TokenTypeVerifyEmail,
-		RedirectUrl:      visitUrl,
+		Url:              visitUrl,
 		RegisteredClaims: makeDefaultClaimsWithTTL(authUser.Id, audience, tc.shortTTL),
 	}
 
@@ -320,7 +320,7 @@ func (tc *TokenCreator) MakePasswordlessToken(c *gin.Context, userId string, aud
 		// to the visit page. This is so the user is not taken to a sign in or
 		// account page because then they have to click on the page they want again
 		// which is annoying UI.
-		RedirectUrl:      redirectUrl,
+		Url:              redirectUrl,
 		RegisteredClaims: makeDefaultClaimsWithTTL(userId, audience, tc.shortTTL),
 	}
 
