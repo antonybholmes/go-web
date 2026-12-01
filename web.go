@@ -71,7 +71,7 @@ var (
 	ErrPasswordMismatch = fmt.Errorf("passwords do not match")
 
 	// For validating alphanumeric params, allow dash for uuids
-	IsAlphanumericRegex = regexp.MustCompile(`^[a-zA-Z0-9\-]+$`)
+	IsParamRegex = regexp.MustCompile(`^[a-zA-Z0-9\- ]+$`)
 )
 
 func (l *LowerString) UnmarshalText(text []byte) error {
@@ -306,14 +306,24 @@ func MakeSuccessResp(c *gin.Context, message string, success bool) {
 	MakeDataResp(c, message, &SuccessResp{Success: success})
 }
 
-func FormatParam(v string) (string, error) {
-	v = strings.ToLower(strings.TrimSpace(v))
+// ValidParam checks if the given parameter is valid according to IsParamRegex.
+// It trims whitespace but does not change the case of the parameter.
+func ValidParam(v string) (string, error) {
+	v = strings.TrimSpace(v)
 
-	if !IsAlphanumericRegex.MatchString(v) {
+	if !IsParamRegex.MatchString(v) {
 		return "", fmt.Errorf("invalid parameter: %s", v)
 	}
 
 	return v, nil
+}
+
+// Enforces formatting rules on the parameter: trims whitespace,
+// removes internal spaces, and converts to lowercase.
+func FormatParam(v string) (string, error) {
+	v = strings.ToLower(strings.ReplaceAll(v, " ", ""))
+
+	return ValidParam(v)
 }
 
 // Param names that are to be normalized to lowercase and trimmed of whitespace to ensure consistency.
