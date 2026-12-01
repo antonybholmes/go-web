@@ -5,6 +5,7 @@ import (
 	"net/mail"
 	"strconv"
 
+	sysdb "github.com/antonybholmes/go-sys/db"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-web"
 
@@ -29,8 +30,7 @@ type Validator struct {
 	UserBodyReq *auth.UserBodyReq
 	AuthUser    *auth.AuthUser
 	Claims      *token.AuthUserJwtClaims
-	Page        int
-	PageSize    int
+	Page        *sysdb.RecordPage
 }
 
 func NewValidator(c *gin.Context, userDB userdb.UserDB) *Validator {
@@ -41,8 +41,7 @@ func NewValidator(c *gin.Context, userDB userdb.UserDB) *Validator {
 		UserBodyReq: nil,
 		AuthUser:    nil,
 		Claims:      nil,
-		Page:        1,
-		PageSize:    100,
+		Page:        sysdb.DefaultRecordPage,
 		Err:         nil}
 
 }
@@ -327,8 +326,7 @@ func (v *Validator) ParsePaging() *Validator {
 		return v
 	}
 
-	v.Page = pageNum
-	v.PageSize = pageSizeNum
+	v.Page = sysdb.NewRecordPage(pageNum, pageSizeNum)
 
 	return v
 }
