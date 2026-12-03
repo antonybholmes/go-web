@@ -11,15 +11,14 @@ import (
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/auth"
-	"github.com/antonybholmes/go-web/auth/token"
 	"github.com/gin-gonic/gin"
 )
 
-// type (
-// 	CSRFError struct {
-// 		s string
-// 	}
-// )
+type (
+	TokenError struct {
+		s string
+	}
+)
 
 const (
 	CsrfCookieName         = "csrf-token"
@@ -27,9 +26,18 @@ const (
 )
 
 var (
-	ErrCSRFTokenMissing = token.NewTokenError("token missing")
-	ErrCSRFTokenInvalid = token.NewTokenError("token invalid")
+	ErrInvalidTokenType = NewTokenError("invalid token type")
+	ErrCSRFTokenMissing = NewTokenError("token missing")
+	ErrCSRFTokenInvalid = NewTokenError("token invalid")
 )
+
+func NewTokenError(s string) *TokenError {
+	return &TokenError{s}
+}
+
+func (e *TokenError) Error() string {
+	return fmt.Sprintf("token error: %s", e.s)
+}
 
 // func (e *CSRFError) Error() string {
 // 	return fmt.Sprintf("csrf error: %s", e.s)

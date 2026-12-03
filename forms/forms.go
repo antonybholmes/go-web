@@ -14,10 +14,9 @@ import (
 
 type (
 	FormParser struct {
+		parseErr error
 		maxBytes int64
 		once     sync.Once
-
-		parseErr error
 	}
 
 	FormFile struct {

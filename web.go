@@ -13,8 +13,15 @@ import (
 )
 
 type (
-	ReqJwt struct {
-		Jwt string `json:"jwt"`
+	UrlReq struct {
+		Url string `json:"url"`
+	}
+
+	RedirectUrlReq struct {
+		// the url that should form the email link in any emails that are sent
+		//Url string `json:"url"`
+		// The url the callback url should redirect to once it completes
+		RedirectUrl string `json:"redirectUrl"`
 	}
 
 	ConnectionError struct {
