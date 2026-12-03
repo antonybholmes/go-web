@@ -11,13 +11,8 @@ import (
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/auth"
+	"github.com/antonybholmes/go-web/middleware"
 	"github.com/gin-gonic/gin"
-)
-
-type (
-	TokenError struct {
-		s string
-	}
 )
 
 const (
@@ -26,18 +21,9 @@ const (
 )
 
 var (
-	ErrInvalidTokenType = NewTokenError("invalid token type")
-	ErrCSRFTokenMissing = NewTokenError("token missing")
-	ErrCSRFTokenInvalid = NewTokenError("token invalid")
+	ErrCSRFTokenMissing = middleware.NewTokenError("token missing")
+	ErrCSRFTokenInvalid = middleware.NewTokenError("token invalid")
 )
-
-func NewTokenError(s string) *TokenError {
-	return &TokenError{s}
-}
-
-func (e *TokenError) Error() string {
-	return fmt.Sprintf("token error: %s", e.s)
-}
 
 // func (e *CSRFError) Error() string {
 // 	return fmt.Sprintf("csrf error: %s", e.s)
