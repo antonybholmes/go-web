@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/vmihailenco/msgpack/v5"
@@ -48,6 +49,13 @@ type (
 
 	// LowerString automatically normalizes bound values to lowercase.
 	LowerString string
+
+	// Can represent a signed URL with an optional expiration time and display text.
+	SignedURL struct {
+		ExpiresAt time.Time `json:"expiresAt,omitempty"`
+		URL       string    `json:"url"`
+		Filename  string    `json:"filename,omitempty"`
+	}
 )
 
 const (
@@ -80,6 +88,27 @@ var (
 	// For validating alphanumeric params, allow dash for uuids
 	IsParamRegex = regexp.MustCompile(`^[a-zA-Z0-9\- ]+$`)
 )
+
+func (s SignedURL) IsExpired() bool {
+	return time.Now().After(s.ExpiresAt)
+}
+
+func (s SignedURL) IsValid() bool {
+	return s.URL != "" && !s.IsExpired()
+}
+
+func (s SignedURL) IsEmpty() bool {
+	return s.URL == ""
+}
+
+func (s SignedURL) FormattedExpiresAt() string {
+	return s.ExpiresAt.Format("Jan 01, 2006 3:04:05 PM")
+}
+
+// FormattedExpires24 returns the expiration time formatted in 24-hour format.
+func (s SignedURL) FormattedExpires24H() string {
+	return s.ExpiresAt.Format("Jan 01, 2006 15:04:05")
+}
 
 func (l *LowerString) UnmarshalText(text []byte) error {
 	*l = LowerString(strings.ToLower(strings.TrimSpace(string(text))))

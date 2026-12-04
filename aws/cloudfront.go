@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-web"
 	"github.com/aws/aws-sdk-go-v2/feature/cloudfront/sign"
 )
 
@@ -14,12 +15,6 @@ type (
 	CloudFrontStore struct {
 		signer *sign.URLSigner
 		domain string
-	}
-
-	// SignedURL represents a CloudFront signed URL with its expiration time.
-	SignedURL struct {
-		ExpiresAt time.Time `json:"expiresAt"`
-		URL       string    `json:"url"`
 	}
 )
 
@@ -32,12 +27,12 @@ func NewCloudFrontStore(domain string, keyPairID string, privateKey crypto.Signe
 	}
 }
 
-func (c *CloudFrontStore) OneHourPresignedURL(path string) (*SignedURL, error) {
+func (c *CloudFrontStore) OneHourPresignedURL(path string) (*web.SignedURL, error) {
 	return c.PresignedURL(path, time.Now().Add(time.Hour))
 }
 
 // Generate a presigned URL for the given key with the specified expiration time.
-func (c *CloudFrontStore) PresignedURL(path string, expiresAt time.Time) (*SignedURL, error) {
+func (c *CloudFrontStore) PresignedURL(path string, expiresAt time.Time) (*web.SignedURL, error) {
 
 	// Url should form cleanly without duplicate slashes
 	// from domain and s3 key
@@ -54,7 +49,7 @@ func (c *CloudFrontStore) PresignedURL(path string, expiresAt time.Time) (*Signe
 		return nil, err
 	}
 
-	return &SignedURL{
+	return &web.SignedURL{
 		URL:       signedURL,
 		ExpiresAt: expiresAt,
 	}, nil
