@@ -39,6 +39,11 @@ func NewS3Store(client *s3.Client, bucket string) *S3Store {
 	}
 }
 
+// Bucket returns the name of the S3 bucket associated with the store.
+func (s *S3Store) Bucket() string {
+	return s.bucket
+}
+
 func (s *S3Store) Upload(ctx context.Context,
 	body io.ReadSeeker,
 	key string,
@@ -284,8 +289,4 @@ func (s *S3Store) Move(ctx context.Context, sourceKey, destinationKey string) er
 	}
 
 	return nil
-}
-
-func (s *S3Store) Bucket() string {
-	return s.bucket
 }
