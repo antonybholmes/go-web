@@ -102,12 +102,12 @@ func (s SignedURL) IsEmpty() bool {
 }
 
 func (s SignedURL) FormattedExpiresAt() string {
-	return s.ExpiresAt.Format("Jan 01, 2006 3:04:05 PM")
+	return s.ExpiresAt.Local().Format("Jan 01, 2006 3:04:05 PM")
 }
 
 // FormattedExpires24 returns the expiration time formatted in 24-hour format.
 func (s SignedURL) FormattedExpires24H() string {
-	return s.ExpiresAt.Format("Jan 01, 2006 15:04:05")
+	return s.ExpiresAt.Local().Format("Jan 01, 2006 15:04:05")
 }
 
 func (l *LowerString) UnmarshalText(text []byte) error {
