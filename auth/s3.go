@@ -1,12 +1,20 @@
 package auth
 
 import (
+	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"sort"
+	"uuid"
 
 	"github.com/MicahParks/jwkset"
 	"github.com/antonybholmes/go-sys/log"
@@ -162,5 +170,52 @@ func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*KeyBundle, error) {
 		ActiveKey: signingCandidates[0],
 		AllKeys:   allKeys,
 	}, nil
+}
 
+func (s *S3KeyStore) GenerateES384KeyPair(ctx context.Context) (string, error) {
+
+	// 1. Generate a unique UUID for the kid
+	kid := uuid.NewV7().String()
+
+	// 2. Generate a P-384 (ES384) ECDSA key pair
+	privKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		return "", err
+	}
+
+	// 3. Marshal and write private key (PKCS#8) with strict 0600 permissions
+	privDER, err := x509.MarshalPKCS8PrivateKey(privKey)
+	if err != nil {
+		return "", err
+	}
+
+	privPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "PRIVATE KEY",
+		Bytes: privDER,
+	})
+
+	privPath := path.Join(s.prefix, kid+".es384.private.pem")
+
+	if err := s.s3Store.Upload(ctx, privPath, bytes.NewReader(privPEM)); err != nil {
+		return "", err
+	}
+
+	// 4. Marshal and write public key (PKIX / SPKI)
+	pubDER, err := x509.MarshalPKIXPublicKey(&privKey.PublicKey)
+	if err != nil {
+		return "", err
+	}
+
+	pubPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "PUBLIC KEY",
+		Bytes: pubDER,
+	})
+
+	pubPath := path.Join(s.prefix, kid+".es384.public.pem")
+
+	if err := s.s3Store.Upload(ctx, pubPath, bytes.NewReader(pubPEM)); err != nil {
+		return "", err
+	}
+
+	return kid, nil
 }

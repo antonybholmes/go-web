@@ -46,8 +46,8 @@ func (s *S3Store) Bucket() string {
 }
 
 func (s *S3Store) Upload(ctx context.Context,
-	body io.ReadSeeker,
 	key string,
+	body io.ReadSeeker,
 ) error {
 
 	// Determine the content type based on the file extension
@@ -112,7 +112,7 @@ func (s *S3Store) ZipAndUpload(ctx context.Context,
 	fileSizeBytes := fileInfo.Size()
 
 	// 4. Upload to S3
-	if err := s.Upload(ctx, tmpZip, key); err != nil {
+	if err := s.Upload(ctx, key, tmpZip); err != nil {
 		return 0, fmt.Errorf("upload zip to S3: %w", err)
 	}
 	return fileSizeBytes, nil
