@@ -1,12 +1,7 @@
 package auth
 
 import (
-	"crypto/ecdsa"
 	"crypto/rand"
-	"crypto/x509"
-	"encoding/pem"
-	"fmt"
-	"os"
 	"time"
 
 	"github.com/xyproto/randomstring"
@@ -99,21 +94,21 @@ func Generate6DigitCode() (string, error) {
 	return string(b), nil
 }
 
-func LoadECPrivateKey(path string) (*ecdsa.PrivateKey, error) {
-	keyData, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
+// func LoadECPrivateKey(path string) (*ecdsa.PrivateKey, error) {
+// 	keyData, err := os.ReadFile(path)
+// 	if err != nil {
+// 		return nil, err
+// 	}
 
-	block, _ := pem.Decode(keyData)
-	if block == nil {
-		return nil, fmt.Errorf("failed to parse PEM block")
-	}
+// 	block, _ := pem.Decode(keyData)
+// 	if block == nil {
+// 		return nil, fmt.Errorf("failed to parse PEM block")
+// 	}
 
-	key, err := x509.ParseECPrivateKey(block.Bytes)
-	if err != nil {
-		return nil, err
-	}
+// 	key, err := x509.ParseECPrivateKey(block.Bytes)
+// 	if err != nil {
+// 		return nil, err
+// 	}
 
-	return key, nil
-}
+// 	return key, nil
+// }
