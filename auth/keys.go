@@ -40,6 +40,7 @@ type (
 	}
 
 	KeyFileInfo struct {
+		Path   string // Full path to the key file
 		KID    string // e.g. "550e8400-e29b-41d4-a716-446655440000"
 		Method string // e.g. "ES384", "ES256", "RS256"
 		Kind   string // "public" or "private"
@@ -134,13 +135,14 @@ func LoadKeysFromDir(ctx context.Context, dir string) (*KeyBundle, error) {
 		}
 
 		// Register public key in jwkset for /.well-known/jwks.json
-		jwk, err := jwkset.NewJWKFromKey(pubKey, jwkset.JWKOptions{
-			Metadata: jwkset.JWKMetadataOptions{
-				ALG: alg,
-				KID: kid,
-				USE: jwkset.UseSig,
-			},
-		})
+		jwk, err := jwkset.NewJWKFromKey(pubKey,
+			jwkset.JWKOptions{
+				Metadata: jwkset.JWKMetadataOptions{
+					ALG: alg,
+					KID: kid,
+					USE: jwkset.UseSig,
+				},
+			})
 
 		if err != nil {
 			return nil, err
@@ -210,6 +212,11 @@ func ParseECDSAPublicPEM(path string) (crypto.PublicKey, jwkset.ALG, jwt.Signing
 	if err != nil {
 		return nil, "", nil, err
 	}
+
+	return ScanECDSAPublicPEM(b)
+}
+
+func ScanECDSAPublicPEM(b []byte) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod, error) {
 	block, _ := pem.Decode(b)
 	if block == nil {
 		return nil, "", nil, errors.New("invalid PEM block")
@@ -304,6 +311,10 @@ func ParseECDSAPrivatePEM(path string) (crypto.Signer, error) {
 		return nil, err
 	}
 
+	return ScanECDSAPrivatePEM(b)
+}
+
+func ScanECDSAPrivatePEM(b []byte) (crypto.Signer, error) {
 	// Try ECDSA first (supports PKCS#8 and SEC 1), then RSA (supports PKCS#8 and PKCS#1)
 	if ecPriv, err := jwt.ParseECPrivateKeyFromPEM(b); err == nil {
 		return ecPriv, nil
@@ -353,6 +364,7 @@ func ParseKeyFilename(path string) (KeyFileInfo, error) {
 	}
 
 	return KeyFileInfo{
+		Path:   path,
 		KID:    parts[0],
 		Method: parts[1],
 		Kind:   parts[2],

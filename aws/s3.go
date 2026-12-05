@@ -15,6 +15,7 @@ import (
 	"github.com/antonybholmes/go-web"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/gin-gonic/gin"
 )
 
@@ -243,7 +244,8 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
-func (s *S3Store) List(ctx context.Context, prefix string) ([]string, error) {
+// ListKeys returns a list of S3 object keys with the specified prefix.
+func (s *S3Store) ListKeys(ctx context.Context, prefix string) ([]s3types.Object, error) {
 	input := s3.ListObjectsV2Input{
 		Bucket: aws.String(s.bucket),
 		Prefix: aws.String(prefix),
@@ -255,12 +257,12 @@ func (s *S3Store) List(ctx context.Context, prefix string) ([]string, error) {
 		return nil, fmt.Errorf("list S3 objects: %w", err)
 	}
 
-	keys := make([]string, 0, len(output.Contents))
+	objects := make([]s3types.Object, 0, len(output.Contents))
 	for _, object := range output.Contents {
-		keys = append(keys, *object.Key)
+		objects = append(objects, object)
 	}
 
-	return keys, nil
+	return objects, nil
 }
 
 func (s *S3Store) Copy(ctx context.Context, sourceKey, destinationKey string) error {
