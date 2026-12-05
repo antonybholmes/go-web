@@ -10,8 +10,9 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"os"
 	"sort"
+	"sync"
+	"time"
 	"uuid"
 
 	"github.com/MicahParks/jwkset"
@@ -24,13 +25,21 @@ import (
 
 type (
 	SSMKeyStore struct {
-		ssmStore *aws.SSMStore
+		ssmStore       *aws.SSMStore
+		cachedKeys     []*LoadedKey
+		cacheExpiresAt time.Time
+		cacheTTL       time.Duration
+		mu             sync.RWMutex
 	}
 )
 
-func NewSSMKeyStore(ssmStore *aws.SSMStore) *SSMKeyStore {
+func NewSSMKeyStore(ssmStore *aws.SSMStore, ttl time.Duration) *SSMKeyStore {
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
 	return &SSMKeyStore{
 		ssmStore: ssmStore,
+		cacheTTL: ttl,
 	}
 }
 
@@ -126,6 +135,22 @@ func (s *SSMKeyStore) LoadKeyBundle(ctx context.Context) (*KeyBundle, error) {
 	allKeys := make(map[string]*LoadedKey, len(keys))
 
 	for _, key := range keys {
+		jwk, err := jwkset.NewJWKFromKey(key.PublicKey, jwkset.JWKOptions{
+			Metadata: jwkset.JWKMetadataOptions{
+				ALG: key.Alg,
+				KID: key.KID,
+				USE: jwkset.UseSig,
+			},
+		})
+
+		if err != nil {
+			return nil, err
+		}
+
+		if err := store.KeyWrite(ctx, jwk); err != nil {
+			return nil, err
+		}
+
 		allKeys[key.KID] = key
 	}
 
@@ -136,7 +161,32 @@ func (s *SSMKeyStore) LoadKeyBundle(ctx context.Context) (*KeyBundle, error) {
 	}, nil
 }
 
+func (s *SSMKeyStore) CurrrentKey(ctx context.Context) (*LoadedKey, error) {
+	keys, err := s.LoadKeys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(keys) == 0 {
+		return nil, errors.New("no keys loaded")
+	}
+	return keys[0], nil
+}
+
 func (s *SSMKeyStore) LoadKeys(ctx context.Context) ([]*LoadedKey, error) {
+
+	s.mu.RLock()
+	if s.cachedKeys != nil && time.Now().Before(s.cacheExpiresAt) {
+		keys := s.cachedKeys
+		s.mu.RUnlock()
+		return keys, nil
+	}
+	s.mu.RUnlock()
+
+	return s.RefreshKeys(ctx)
+}
+
+func (s *SSMKeyStore) RefreshKeys(ctx context.Context) ([]*LoadedKey, error) {
+
 	items, err := s.ssmStore.ListParams(ctx, aws.ParamTypeBoth)
 	if err != nil {
 		return nil, err
@@ -168,8 +218,6 @@ func (s *SSMKeyStore) LoadKeys(ctx context.Context) ([]*LoadedKey, error) {
 		return nil, fmt.Errorf("no public key files found in %s", s.ssmStore.Prefix())
 	}
 
-	store := jwkset.NewMemoryStorage()
-
 	var keys []*LoadedKey
 
 	for _, publicKF := range pubFiles {
@@ -193,24 +241,6 @@ func (s *SSMKeyStore) LoadKeys(ctx context.Context) ([]*LoadedKey, error) {
 
 		log.Debug().Msgf("Loaded public key with KID: %s, alg: %s, method: %s", kid, alg, method)
 
-		// Register public key in jwkset for /.well-known/jwks.json
-		jwk, err := jwkset.NewJWKFromKey(pubKey,
-			jwkset.JWKOptions{
-				Metadata: jwkset.JWKMetadataOptions{
-					ALG: alg,
-					KID: kid,
-					USE: jwkset.UseSig,
-				},
-			})
-
-		if err != nil {
-			return nil, err
-		}
-
-		if err := store.KeyWrite(ctx, jwk); err != nil {
-			return nil, err
-		}
-
 		entry := LoadedKey{
 			KID:       kid,
 			PublicKey: pubKey,
@@ -225,9 +255,6 @@ func (s *SSMKeyStore) LoadKeys(ctx context.Context) ([]*LoadedKey, error) {
 		privateBytes := []byte(*privateItem.Value)
 
 		privKey, err := ScanECDSAPrivatePEM(privateBytes)
-		if os.IsNotExist(err) {
-			continue
-		}
 
 		if err != nil {
 			return nil, err
@@ -245,6 +272,11 @@ func (s *SSMKeyStore) LoadKeys(ctx context.Context) ([]*LoadedKey, error) {
 	sort.Slice(keys, func(i, j int) bool {
 		return keys[i].ModTime > keys[j].ModTime
 	})
+
+	s.mu.Lock()
+	s.cachedKeys = keys
+	s.cacheExpiresAt = time.Now().Add(s.cacheTTL)
+	s.mu.Unlock()
 
 	return keys, nil
 }

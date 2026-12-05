@@ -16,7 +16,7 @@ type (
 		PublicKey crypto.PublicKey
 	}
 
-	JwtClaimsES256Parser struct {
+	JwtClaimsESParser struct {
 		PublicKey crypto.PublicKey
 	}
 
@@ -39,13 +39,12 @@ func (p *JwtClaimsRSAParser) Parse(token string, claims jwt.Claims) error {
 	return err
 }
 
-// Given a public key and a token, it will parse the token and return the claims
-// stored within it
-func NewJwtClaimsES256Parser(publicKey crypto.PublicKey) *JwtClaimsES256Parser {
-	return &JwtClaimsES256Parser{PublicKey: publicKey}
+// For jwts signed with ES256 or ES384
+func NewJwtClaimsESParser(publicKey crypto.PublicKey) *JwtClaimsESParser {
+	return &JwtClaimsESParser{PublicKey: publicKey}
 }
 
-func (p *JwtClaimsES256Parser) Parse(token string, claims jwt.Claims) error {
+func (p *JwtClaimsESParser) Parse(token string, claims jwt.Claims) error {
 	// Parse the JWT
 	_, err := jwt.ParseWithClaims(token, claims, func(token *jwt.Token) (any, error) {
 		// Return the secret key for verifying the token
