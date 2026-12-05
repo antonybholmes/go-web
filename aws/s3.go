@@ -244,8 +244,8 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
-// ListKeys returns a list of S3 object keys with the specified prefix.
-func (s *S3Store) ListKeys(ctx context.Context, prefix string) ([]s3types.Object, error) {
+// List returns a list of S3 object keys with the specified prefix.
+func (s *S3Store) List(ctx context.Context, prefix string) ([]s3types.Object, error) {
 	input := s3.ListObjectsV2Input{
 		Bucket: aws.String(s.bucket),
 		Prefix: aws.String(prefix),

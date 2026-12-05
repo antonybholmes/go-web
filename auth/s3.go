@@ -37,7 +37,7 @@ func NewS3KeyStore(s3Store *aws.S3Store, prefix string) *S3KeyStore {
 }
 
 func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*KeyBundle, error) {
-	items, err := s.s3Store.ListKeys(ctx, s.prefix+"/")
+	items, err := s.s3Store.List(ctx, s.prefix+"/")
 	if err != nil {
 		return nil, err
 	}
