@@ -1,0 +1,250 @@
+package auth
+
+import (
+	"context"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"os"
+	"sort"
+	"uuid"
+
+	"github.com/MicahParks/jwkset"
+	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-web/aws"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
+	ssmtypes "github.com/aws/aws-sdk-go-v2/service/ssm/types"
+	"github.com/golang-jwt/jwt/v5"
+)
+
+type (
+	SSMKeyStore struct {
+		ssmStore *aws.SSMStore
+	}
+)
+
+func NewSSMKeyStore(ssmStore *aws.SSMStore) *SSMKeyStore {
+	return &SSMKeyStore{
+		ssmStore: ssmStore,
+	}
+}
+
+func (s *SSMKeyStore) GenerateES384KeyPair(ctx context.Context) (string, error) {
+
+	// 1. Generate a unique UUID for the kid
+	kid := uuid.NewV7().String()
+
+	// 2. Generate a P-384 (ES384) ECDSA key pair
+	privKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		return "", err
+	}
+
+	// 3. Marshal and write private key (PKCS#8) with strict 0600 permissions
+	privDER, err := x509.MarshalPKCS8PrivateKey(privKey)
+	if err != nil {
+		return "", err
+	}
+
+	privPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "PRIVATE KEY",
+		Bytes: privDER,
+	})
+
+	privPath := kid + ".es384.private.pem"
+
+	if _, err := s.AddPEM(ctx, privPath, privPEM, true); err != nil {
+		return "", err
+	}
+
+	// 4. Marshal and write public key (PKIX / SPKI)
+	pubDER, err := x509.MarshalPKIXPublicKey(&privKey.PublicKey)
+	if err != nil {
+		return "", err
+	}
+
+	pubPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "PUBLIC KEY",
+		Bytes: pubDER,
+	})
+
+	pubPath := kid + ".es384.public.pem"
+
+	log.Debug().Msgf("Adding public key to SSM at path: %s", pubPath)
+
+	if _, err := s.AddPEM(ctx, pubPath, pubPEM, false); err != nil {
+		return "", err
+	}
+
+	return kid, nil
+}
+
+func (s *SSMKeyStore) AddPEM(ctx context.Context, name string, pemBytes []byte, secure bool) (*ssm.PutParameterOutput, error) {
+	if secure {
+		return s.ssmStore.AddSecureParam(ctx, name, string(pemBytes))
+	}
+	return s.ssmStore.AddParam(ctx, name, string(pemBytes))
+}
+
+func (s *SSMKeyStore) GetPublicPEM(ctx context.Context, name string) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod, error) {
+	pemBytes, err := s.ssmStore.GetParam(ctx, name)
+	if err != nil {
+		return nil, "", nil, err
+	}
+
+	pemData := []byte(*pemBytes.Parameter.Value)
+
+	return ScanECDSAPublicPEM(pemData)
+}
+
+func (s *SSMKeyStore) GetPrivatePEM(ctx context.Context, name string) (crypto.Signer, error) {
+	pemBytes, err := s.ssmStore.GetSecureParam(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+
+	pemData := []byte(*pemBytes.Parameter.Value)
+
+	return ScanECDSAPrivatePEM(pemData)
+}
+
+func (s *SSMKeyStore) LoadKeyBundle(ctx context.Context) (*KeyBundle, error) {
+	keys, err := s.LoadKeys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(keys) == 0 {
+		return nil, errors.New("no keys loaded")
+	}
+
+	store := jwkset.NewMemoryStorage()
+	allKeys := make(map[string]*LoadedKey, len(keys))
+
+	for _, key := range keys {
+		allKeys[key.KID] = key
+	}
+
+	return &KeyBundle{
+		Store:     store,
+		ActiveKey: keys[0],
+		AllKeys:   allKeys,
+	}, nil
+}
+
+func (s *SSMKeyStore) LoadKeys(ctx context.Context) ([]*LoadedKey, error) {
+	items, err := s.ssmStore.ListParams(ctx, aws.ParamTypeBoth)
+	if err != nil {
+		return nil, err
+	}
+
+	pubObjMap := map[string]ssmtypes.Parameter{}
+	privateObjMap := map[string]ssmtypes.Parameter{}
+
+	pubFiles := []KeyFileInfo{}
+	privateFiles := map[string]KeyFileInfo{}
+
+	for _, item := range items {
+
+		keyFileInfo, err := ParseKeyFilename(*item.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		if keyFileInfo.Kind == "public" {
+			pubFiles = append(pubFiles, keyFileInfo)
+			pubObjMap[keyFileInfo.KID] = item
+		} else {
+			privateObjMap[keyFileInfo.KID] = item
+			privateFiles[keyFileInfo.KID] = keyFileInfo
+		}
+	}
+
+	if len(pubFiles) == 0 {
+		return nil, fmt.Errorf("no public key files found in %s", s.ssmStore.Prefix())
+	}
+
+	store := jwkset.NewMemoryStorage()
+
+	var keys []*LoadedKey
+
+	for _, publicKF := range pubFiles {
+
+		item := pubObjMap[publicKF.KID]
+
+		privateKF, ok := privateFiles[publicKF.KID]
+
+		if !ok {
+			return nil, fmt.Errorf("no matching private key found for KID: %s", publicKF.KID)
+		}
+
+		kid := publicKF.KID
+
+		publicBytes := []byte(*item.Value)
+
+		pubKey, alg, method, err := ScanECDSAPublicPEM(publicBytes)
+		if err != nil {
+			return nil, fmt.Errorf("failed loading %s: %w", publicKF.KID, err)
+		}
+
+		log.Debug().Msgf("Loaded public key with KID: %s, alg: %s, method: %s", kid, alg, method)
+
+		// Register public key in jwkset for /.well-known/jwks.json
+		jwk, err := jwkset.NewJWKFromKey(pubKey,
+			jwkset.JWKOptions{
+				Metadata: jwkset.JWKMetadataOptions{
+					ALG: alg,
+					KID: kid,
+					USE: jwkset.UseSig,
+				},
+			})
+
+		if err != nil {
+			return nil, err
+		}
+
+		if err := store.KeyWrite(ctx, jwk); err != nil {
+			return nil, err
+		}
+
+		entry := LoadedKey{
+			KID:       kid,
+			PublicKey: pubKey,
+			Alg:       alg,
+			Method:    method,
+			ModTime:   item.LastModifiedDate.UnixNano(),
+		}
+
+		log.Debug().Msgf("Loading private key with KID: %s, path: %s", kid, privateKF)
+
+		privateItem := privateObjMap[privateKF.KID]
+		privateBytes := []byte(*privateItem.Value)
+
+		privKey, err := ScanECDSAPrivatePEM(privateBytes)
+		if os.IsNotExist(err) {
+			continue
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		entry.PrivateKey = privKey
+		keys = append(keys, &entry)
+	}
+
+	if len(keys) == 0 {
+		return nil, errors.New("no matching *.private.pem found for signing")
+	}
+
+	// Pick the newest key pair as the active signing key
+	sort.Slice(keys, func(i, j int) bool {
+		return keys[i].ModTime > keys[j].ModTime
+	})
+
+	return keys, nil
+}

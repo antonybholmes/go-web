@@ -40,6 +40,7 @@ type (
 	}
 
 	KeyFileInfo struct {
+		Name   string // Base name of the key file, e.g. "550e8400-e29b-41d4-a716-446655440000.es384.public.pem"
 		Path   string // Full path to the key file
 		KID    string // e.g. "550e8400-e29b-41d4-a716-446655440000"
 		Method string // e.g. "ES384", "ES256", "RS256"
@@ -364,6 +365,7 @@ func ParseKeyFilename(path string) (KeyFileInfo, error) {
 	}
 
 	return KeyFileInfo{
+		Name:   base,
 		Path:   path,
 		KID:    parts[0],
 		Method: parts[1],

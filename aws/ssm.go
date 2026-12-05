@@ -1,0 +1,133 @@
+package aws
+
+import (
+	"context"
+	"path"
+	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
+	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
+	ssmtypes "github.com/aws/aws-sdk-go-v2/service/ssm/types"
+)
+
+type (
+	SSMStore struct {
+		client *ssm.Client
+		prefix string
+	}
+
+	ParamType string
+)
+
+const (
+	ParamTypePublic  ParamType = "public"
+	ParamTypePrivate ParamType = "private"
+	ParamTypeBoth    ParamType = "both"
+)
+
+func NewSSMStore(client *ssm.Client, prefix string) *SSMStore {
+	return &SSMStore{
+		client: client,
+		prefix: prefix,
+	}
+}
+
+func (s *SSMStore) DeleteParam(ctx context.Context, name string) (*ssm.DeleteParameterOutput, error) {
+	key := path.Join(s.prefix, name)
+
+	input := &ssm.DeleteParameterInput{
+		Name: aws.String(key),
+	}
+
+	return s.client.DeleteParameter(ctx, input)
+}
+
+func (s *SSMStore) GetSecureParam(ctx context.Context, name string) (*ssm.GetParameterOutput, error) {
+	key := path.Join(s.prefix, name)
+
+	input := &ssm.GetParameterInput{
+		Name:           aws.String(key),
+		WithDecryption: aws.Bool(true),
+	}
+
+	return s.client.GetParameter(ctx, input)
+}
+
+func (s *SSMStore) GetParam(ctx context.Context, name string) (*ssm.GetParameterOutput, error) {
+	key := path.Join(s.prefix, name)
+
+	input := &ssm.GetParameterInput{
+		Name: aws.String(key),
+	}
+
+	return s.client.GetParameter(ctx, input)
+}
+
+func (s *SSMStore) AddParam(ctx context.Context, name string, value string) (*ssm.PutParameterOutput, error) {
+	key := path.Join(s.prefix, name)
+
+	input := &ssm.PutParameterInput{
+		Name:      aws.String(key),
+		Value:     aws.String(value),
+		Type:      types.ParameterTypeString,
+		Overwrite: aws.Bool(true), // Set to true to update an existing parameter
+	}
+
+	return s.client.PutParameter(ctx, input)
+}
+
+func (s *SSMStore) AddSecureParam(ctx context.Context, name string, value string) (*ssm.PutParameterOutput, error) {
+	key := path.Join(s.prefix, name)
+
+	input := &ssm.PutParameterInput{
+		Name:      aws.String(key),
+		Value:     aws.String(value),
+		Type:      types.ParameterTypeSecureString,
+		Overwrite: aws.Bool(true), // Set to true to update an existing parameter
+	}
+
+	return s.client.PutParameter(ctx, input)
+}
+
+func (s *SSMStore) ListParams(ctx context.Context, paramType ParamType) ([]ssmtypes.Parameter, error) {
+	prefix := s.prefix
+
+	if !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
+	}
+
+	paginator := ssm.NewGetParametersByPathPaginator(s.client, &ssm.GetParametersByPathInput{
+		Path:           aws.String(prefix),
+		Recursive:      aws.Bool(true),
+		WithDecryption: aws.Bool(true),
+	})
+
+	params := make([]ssmtypes.Parameter, 0, 10)
+
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, param := range page.Parameters {
+			if (paramType == ParamTypePublic && param.Type != types.ParameterTypeString) ||
+				(paramType == ParamTypePrivate && param.Type != types.ParameterTypeSecureString) {
+				continue
+			}
+
+			params = append(params, param)
+		}
+	}
+
+	return params, nil
+}
+
+func (s *SSMStore) Client() *ssm.Client {
+	return s.client
+}
+
+// Bucket returns the name of the S3 bucket associated with the store.
+func (s *SSMStore) Prefix() string {
+	return s.prefix
+}
