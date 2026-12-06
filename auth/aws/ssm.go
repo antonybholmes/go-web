@@ -37,16 +37,38 @@ type (
 	}
 )
 
-func NewSSMKeyStore(ssmStore *aws.SSMStore,
-	ttl time.Duration) *SSMKeyStore {
+func NewSSMKeyStore(ssmStore *aws.SSMStore) *SSMKeyStore {
+
+	return &SSMKeyStore{
+		ssmStore: ssmStore,
+		prefix:   awsweb.FormatPrefix("/keys"),
+		cacheTTL: 5 * time.Minute,
+	}
+}
+
+func NewSSMJWTKeyStore(ssmStore *aws.SSMStore) *SSMKeyStore {
+
+	return NewSSMKeyStore(ssmStore).SetPrefix("/keys/jwt")
+}
+
+func (s *SSMKeyStore) Prefix() string {
+	return s.prefix
+}
+
+func (s *SSMKeyStore) SetPrefix(prefix string) *SSMKeyStore {
+	s.prefix = awsweb.FormatPrefix(prefix)
+	return s
+}
+
+func (s *SSMKeyStore) SetCacheTTL(ttl time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
 	}
-	return &SSMKeyStore{
-		ssmStore: ssmStore,
-		prefix:   awsweb.FormatPrefix("/keys/jwt"),
-		cacheTTL: ttl,
-	}
+
+	s.cacheTTL = ttl
 }
 
 func (s *SSMKeyStore) GenerateES384KeyPair(ctx context.Context) (string, error) {
@@ -124,6 +146,7 @@ func (s *SSMKeyStore) GetPublicPEM(ctx context.Context, key string) (crypto.Publ
 func (s *SSMKeyStore) GetPrivatePEM(ctx context.Context, key string) (crypto.Signer, error) {
 	key = path.Join(s.prefix, key)
 
+	log.Debug().Msgf("Fetching private key from SSM at path: %s", key)
 	pemBytes, err := s.ssmStore.GetSecureParam(ctx, key)
 	if err != nil {
 		return nil, err

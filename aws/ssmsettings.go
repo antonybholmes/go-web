@@ -47,7 +47,11 @@ func (s *SSMSettingsStore) GetSetting(ctx context.Context, key string, mode Para
 	return s.ssmStore.GetValue(ctx, path.Join(s.prefix, string(mode), key))
 }
 
-func (s *SSMSettingsStore) GetSecureSetting(ctx context.Context, key string, mode ParameterMode) (string, error) {
+func (s *SSMSettingsStore) GetSecureSetting(ctx context.Context, key string) (string, error) {
+	return s.getSecureSetting(ctx, key, ParameterModeNone)
+}
+
+func (s *SSMSettingsStore) getSecureSetting(ctx context.Context, key string, mode ParameterMode) (string, error) {
 	if mode == ParameterModeNone {
 		return s.ssmStore.GetSecureValue(ctx, path.Join(s.prefix, key))
 	}
@@ -69,7 +73,7 @@ func (s *SSMSettingsStore) GetAutoSecureSetting(ctx context.Context, key string)
 
 	log.Debug().Msgf("Auto secure setting for key: %s with mode: %s", key, mode)
 
-	return s.GetSecureSetting(ctx, key, mode)
+	return s.getSecureSetting(ctx, key, mode)
 }
 
 // Auto decides if in prod or dev based on the mode provided
