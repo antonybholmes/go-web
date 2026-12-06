@@ -31,10 +31,12 @@ func NewJwtClaimsRSAParser(publicKey crypto.PublicKey) *JwtClaimsRSAParser {
 
 func (p *JwtClaimsRSAParser) Parse(token string, claims jwt.Claims) error {
 	// Parse the JWT
-	_, err := jwt.ParseWithClaims(token, claims, func(token *jwt.Token) (any, error) {
-		// Return the secret key for verifying the token
-		return p.PublicKey, nil
-	})
+	_, err := jwt.ParseWithClaims(token,
+		claims,
+		func(token *jwt.Token) (any, error) {
+			// Return the secret key for verifying the token
+			return p.PublicKey, nil
+		})
 
 	return err
 }
@@ -46,10 +48,12 @@ func NewJwtClaimsECDSAParser(publicKey crypto.PublicKey) *JwtClaimsECDSAParser {
 
 func (p *JwtClaimsECDSAParser) Parse(token string, claims jwt.Claims) error {
 	// Parse the JWT
-	_, err := jwt.ParseWithClaims(token, claims, func(token *jwt.Token) (any, error) {
-		// Return the secret key for verifying the token
-		return p.PublicKey, nil
-	})
+	_, err := jwt.ParseWithClaims(token,
+		claims,
+		func(token *jwt.Token) (any, error) {
+			// Return the secret key for verifying the token
+			return p.PublicKey, nil
+		})
 
 	return err
 }
@@ -62,15 +66,17 @@ func (p *JwtClaimsHMACParser) Parse(token string, claims jwt.Claims) error {
 	hmacSecret := p.Secret
 
 	// Parse the JWT
-	_, err := jwt.ParseWithClaims(token, claims, func(token *jwt.Token) (any, error) {
-		_, ok := token.Method.(*jwt.SigningMethodHMAC)
+	_, err := jwt.ParseWithClaims(token,
+		claims,
+		func(token *jwt.Token) (any, error) {
+			_, ok := token.Method.(*jwt.SigningMethodHMAC)
 
-		if !ok {
-			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-		}
+			if !ok {
+				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+			}
 
-		return hmacSecret, nil
-	})
+			return hmacSecret, nil
+		})
 
 	return err
 }

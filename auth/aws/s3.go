@@ -1,4 +1,4 @@
-package auth
+package aws
 
 import (
 	"bytes"
@@ -18,6 +18,7 @@ import (
 
 	"github.com/MicahParks/jwkset"
 	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-web/auth"
 	"github.com/antonybholmes/go-web/aws"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
@@ -36,19 +37,19 @@ func NewS3KeyStore(s3Store *aws.S3Store, prefix string) *S3KeyStore {
 	}
 }
 
-func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*KeyBundle, error) {
+func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*auth.KeyBundle, error) {
 	items, err := s.s3Store.List(ctx, s.prefix+"/")
 	if err != nil {
 		return nil, err
 	}
 
-	pubFiles := []KeyFileInfo{}
-	privateFiles := map[string]KeyFileInfo{}
+	pubFiles := []auth.KeyFileInfo{}
+	privateFiles := map[string]auth.KeyFileInfo{}
 	objMap := make(map[string]s3types.Object)
 
 	for _, item := range items {
 
-		keyFileInfo, err := ParseKeyFilename(*item.Key)
+		keyFileInfo, err := auth.ParseKeyFilename(*item.Key)
 		if err != nil {
 			return nil, err
 		}
@@ -67,8 +68,8 @@ func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*KeyBundle, error) {
 	}
 
 	store := jwkset.NewMemoryStorage()
-	allKeys := make(map[string]*LoadedKey, len(pubFiles))
-	var signingCandidates []*LoadedKey
+	allKeys := make(map[string]*auth.LoadedKey, len(pubFiles))
+	var signingCandidates []*auth.LoadedKey
 
 	for _, publicKF := range pubFiles {
 
@@ -108,7 +109,7 @@ func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*KeyBundle, error) {
 
 		log.Debug().Msgf("Loading public key with KID: %s, path: %s", kid, pubPath)
 
-		pubKey, alg, method, err := ScanECDSAPublicPEM(publicBytes)
+		pubKey, alg, method, err := auth.ScanECDSAPublicPEM(publicBytes)
 		if err != nil {
 			return nil, fmt.Errorf("failed loading %s: %w", pubPath, err)
 		}
@@ -131,7 +132,7 @@ func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*KeyBundle, error) {
 			return nil, err
 		}
 
-		entry := &LoadedKey{
+		entry := auth.LoadedKey{
 			KID:       kid,
 			PublicKey: pubKey,
 			Alg:       alg,
@@ -141,7 +142,7 @@ func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*KeyBundle, error) {
 
 		log.Debug().Msgf("Loading private key with KID: %s, path: %s", kid, privateKF)
 
-		privKey, err := ScanECDSAPrivatePEM(privateBytes)
+		privKey, err := auth.ScanECDSAPrivatePEM(privateBytes)
 		if os.IsNotExist(err) {
 			continue
 		}
@@ -151,9 +152,9 @@ func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*KeyBundle, error) {
 		}
 
 		entry.PrivateKey = privKey
-		signingCandidates = append(signingCandidates, entry)
+		signingCandidates = append(signingCandidates, &entry)
 
-		allKeys[kid] = entry
+		allKeys[kid] = &entry
 	}
 
 	if len(signingCandidates) == 0 {
@@ -165,7 +166,7 @@ func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*KeyBundle, error) {
 		return signingCandidates[i].ModTime > signingCandidates[j].ModTime
 	})
 
-	return &KeyBundle{
+	return &auth.KeyBundle{
 		Store:     store,
 		ActiveKey: signingCandidates[0],
 		AllKeys:   allKeys,

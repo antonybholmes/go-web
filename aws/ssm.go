@@ -2,6 +2,7 @@ package aws
 
 import (
 	"context"
+	"encoding/base64"
 	"path"
 	"strings"
 
@@ -54,6 +55,30 @@ func (s *SSMStore) GetSecureParam(ctx context.Context, name string) (*ssm.GetPar
 	return s.client.GetParameter(ctx, input)
 }
 
+// GetSecureBase64 retrieves the secure parameter value and decodes it from base64
+// as a byte slice.
+func (s *SSMStore) GetSecureBase64(ctx context.Context, name string) ([]byte, error) {
+	v, err := s.GetSecureValue(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+
+	bytes, err := base64.StdEncoding.DecodeString(v)
+	if err != nil {
+		return nil, err
+	}
+
+	return bytes, nil
+}
+
+func (s *SSMStore) GetSecureValue(ctx context.Context, name string) (string, error) {
+	param, err := s.GetSecureParam(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	return *param.Parameter.Value, nil
+}
+
 func (s *SSMStore) GetParam(ctx context.Context, name string) (*ssm.GetParameterOutput, error) {
 	key := path.Join(s.prefix, name)
 
@@ -90,8 +115,8 @@ func (s *SSMStore) AddSecureParam(ctx context.Context, name string, value string
 	return s.client.PutParameter(ctx, input)
 }
 
-func (s *SSMStore) ListParams(ctx context.Context, paramType ParamType) ([]ssmtypes.Parameter, error) {
-	prefix := s.prefix
+func (s *SSMStore) ListParams(ctx context.Context, prefix string, paramType ParamType) ([]ssmtypes.Parameter, error) {
+	prefix = path.Join(s.prefix, prefix)
 
 	if !strings.HasSuffix(prefix, "/") {
 		prefix += "/"
