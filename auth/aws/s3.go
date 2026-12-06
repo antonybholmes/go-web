@@ -85,7 +85,7 @@ func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*auth.KeyBundle, erro
 
 		pubObj := objMap[publicKF.KID]
 
-		publicReader, err := s.s3Store.Download(ctx, pubPath)
+		publicReader, err := s.s3Store.ObjectReader(ctx, pubPath)
 		if err != nil {
 			return nil, err
 		}
@@ -96,7 +96,7 @@ func (s *S3KeyStore) LoadKeysFromDir(ctx context.Context) (*auth.KeyBundle, erro
 			return nil, err
 		}
 
-		privateReader, err := s.s3Store.Download(ctx, privateKF.Path)
+		privateReader, err := s.s3Store.ObjectReader(ctx, privateKF.Path)
 		if err != nil {
 			return nil, err
 		}

@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path"
-	"path/filepath"
 	"strings"
 
 	sysfiles "github.com/antonybholmes/go-sys/files"
@@ -28,9 +27,6 @@ type (
 
 const (
 	ContentTypeHeader = "Content-Type"
-	// ContentTypeTextPlain = "text/plain"
-	// ContentTypeJSON      = "application/json"
-	// ContentTypeZip       = "application/zip"
 )
 
 func NewS3Store(client *s3.Client, bucket string) *S3Store {
@@ -45,6 +41,8 @@ func (s *S3Store) Bucket() string {
 	return s.bucket
 }
 
+// Upload uploads a file to S3 with the specified key and content.
+// The content type is determined based on the file extension.
 func (s *S3Store) Upload(ctx context.Context,
 	key string,
 	body io.ReadSeeker,
@@ -75,7 +73,7 @@ func (s *S3Store) Upload(ctx context.Context,
 // Returns the size of the uploaded ZIP file in bytes and any error encountered.
 func (s *S3Store) ZipAndUpload(ctx context.Context,
 	key string,
-	localFiles []string) (int64, error) {
+	filepaths []string) (int64, error) {
 	// 1. Create a temporary file for the ZIP
 	tmpZip, err := os.CreateTemp("", "upload-*.zip")
 	if err != nil {
@@ -88,8 +86,8 @@ func (s *S3Store) ZipAndUpload(ctx context.Context,
 
 	// 2. Write all local files into the ZIP
 	zipWriter := zip.NewWriter(tmpZip)
-	for _, path := range localFiles {
-		if err := sysfiles.AddFileToZip(zipWriter, path); err != nil {
+	for _, filepath := range filepaths {
+		if err := sysfiles.AddFileToZip(zipWriter, filepath); err != nil {
 			return 0, err
 		}
 	}
@@ -118,7 +116,9 @@ func (s *S3Store) ZipAndUpload(ctx context.Context,
 	return fileSizeBytes, nil
 }
 
-func (s *S3Store) Download(ctx context.Context, key string) (io.ReadCloser, error) {
+// ObjectReader returns an io.ReadCloser for reading the contents of an S3 object.
+// The caller is responsible for closing the reader.
+func (s *S3Store) ObjectReader(ctx context.Context, key string) (io.ReadCloser, error) {
 	input := s3.GetObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),
@@ -133,66 +133,98 @@ func (s *S3Store) Download(ctx context.Context, key string) (io.ReadCloser, erro
 	return output.Body, nil
 }
 
-// DownloadLocal downloads an S3 object to a local file and returns the destination path.
+// DownloadFile downloads an S3 object to a local file and returns the destination path.
 // If a dir path is given, file is saved with the S3 key's base name. If the path
 // includes a file name, that path is used as the destination file path.
-func (s *S3Store) DownloadLocal(ctx context.Context, key string, path string) (string, error) {
+func (s *S3Store) DownloadFile(ctx context.Context, key string, filepath string) (string, error) {
 	// key file name is unique so can strip it
 
-	// If path ends with slash, treat as folder and append the key's base name.
-	// Otherwise, treat path as the full destination file path.
-	if strings.HasSuffix(path, "/") {
-		path = filepath.Join(path, filepath.Base(key))
-	}
-
 	// download file to mem
-	src, err := s.Download(ctx, key)
+	src, err := s.ObjectReader(ctx, key)
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+
+	file, filepath, err := CreateFile(filepath)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+
+	// copy downloaded content to local file
+	_, err = io.Copy(file, src)
 	if err != nil {
 		return "", err
 	}
 
-	defer src.Close()
+	return filepath, nil
+}
+
+// CreateFile creates a local file for the given S3 key and destination path.
+// If the path ends with a slash, it is treated as a directory and the key's base name is appended.
+// Returns the created file, the final file path, and any error encountered.
+func CreateFile(filepath string) (*os.File, string, error) {
+	// If path ends with slash, treat as folder and append the key's base name.
+	// Otherwise, treat path as the full destination file path.
+	if strings.HasSuffix(filepath, "/") {
+		return nil, "", fmt.Errorf("filepath cannot be a directory")
+	}
 
 	// Make sure the destination directory exists.
-	dir := filepath.Dir(path)
+	dir := path.Dir(filepath)
 	if err := os.MkdirAll(dir, sysfiles.FileModeOwnerFullGroupOtherReadEnter); err != nil {
-		return "", err
+		return nil, "", err
 	}
 
 	// create local file
-	localFile, err := os.Create(path)
+	file, err := os.Create(filepath)
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
-	defer localFile.Close()
-
-	// copy downloaded content to local file
-	_, err = io.Copy(localFile, src)
-	if err != nil {
-		return "", err
-	}
-
-	return path, nil
+	return file, filepath, nil
 }
 
-func (s *S3Store) DownloadZip(c *gin.Context, keys []string, filename string) {
+// StreamZip streams the specified S3 objects as a ZIP archive to the HTTP response.
+func (s *S3Store) DownloadZip(ctx context.Context, keys []string, filepath string) (string, error) {
+	ext := sysfiles.FileExt(filepath)
+
+	if ext != "zip" {
+		return "", fmt.Errorf("file extension must be .zip")
+	}
+
+	file, filepath, err := CreateFile(filepath)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+
+	if err := s.writeFilesToZip(ctx, keys, file); err != nil {
+		return "", err
+	}
+
+	return filepath, nil
+}
+
+// StreamZip streams the specified S3 objects as a ZIP archive to the HTTP response.
+func (s *S3Store) StreamZip(c *gin.Context, keys []string, filename string) {
 	c.Header(web.HeaderContentType, web.MimeTypeZip)
 	c.Header(web.HeaderContentDisposition, `attachment; filename="`+filename+`"`)
 
 	ctx := c.Request.Context()
 
-	if err := s.StreamZip(ctx, keys, c.Writer); err != nil {
+	if err := s.writeFilesToZip(ctx, keys, c.Writer); err != nil {
 		web.InternalErrorResp(c, err)
 	}
 }
 
-// DownloadZip downloads the specified S3 objects into a ZIP archive written to writer.
-func (s *S3Store) StreamZip(ctx context.Context, keys []string, writer io.Writer) error {
+// Given a set of object keys, WriteFilesToZip writes them into a ZIP writer.
+func (s *S3Store) writeFilesToZip(ctx context.Context, keys []string, writer io.Writer) error {
 	zipWriter := zip.NewWriter(writer)
 	defer zipWriter.Close()
 
 	for _, key := range keys {
-		src, err := s.Download(ctx, key)
+		src, err := s.ObjectReader(ctx, key)
 		if err != nil {
 			return err
 		}
