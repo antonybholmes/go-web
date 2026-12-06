@@ -19,18 +19,19 @@ import (
 )
 
 type (
-	SQSSender struct {
-		Client   *sqs.Client
-		QueueURL string
+	SQSStore struct {
+		Client       *sqs.Client
+		QueueURL     string
+		WaitTimeSecs int32 // default wait time for receiving messages
 	}
 
 	// Standardized consumer of sqs messages to act as foundation
 	// for building specialized SQS consumers like email consumers
 	SQSConsumer struct {
-		Client          *sqs.Client
-		pool            *ants.Pool
-		backoff         *sys.Backoff
-		QueueURL        string
+		Store   *SQSStore
+		pool    *ants.Pool
+		backoff *sys.Backoff
+
 		QueueName       string
 		Threads         int
 		WaitTimeSecs    int
@@ -38,15 +39,20 @@ type (
 	}
 )
 
-// NewSQSSender creates a new instance of SQSSender with the given SQS client and queue URL.
-func NewSQSSender(client *sqs.Client, queueURL string) *SQSSender {
-	return &SQSSender{
-		Client:   client,
-		QueueURL: queueURL,
+// NewSQSStore creates a new instance of SQSStore with the given SQS client and queue URL.
+func NewSQSStore(client *sqs.Client, queueURL string) *SQSStore {
+	return &SQSStore{
+		Client:       client,
+		QueueURL:     queueURL,
+		WaitTimeSecs: 10, // default wait time for receiving messages
 	}
 }
 
-func (s *SQSSender) Send(ctx context.Context, payload []byte) error {
+func (s *SQSStore) SetWaitTimeSecs(waitTimeSecs int32) {
+	s.WaitTimeSecs = waitTimeSecs
+}
+
+func (s *SQSStore) Send(ctx context.Context, payload []byte) error {
 	input := &sqs.SendMessageInput{
 		QueueUrl:    aws.String(s.QueueURL),
 		MessageBody: aws.String(string(payload))}
@@ -57,7 +63,7 @@ func (s *SQSSender) Send(ctx context.Context, payload []byte) error {
 	return nil
 }
 
-func (s *SQSSender) SendFifo(ctx context.Context,
+func (s *SQSStore) SendFifo(ctx context.Context,
 	id string,
 	groupID string,
 	payload []byte) error {
@@ -76,11 +82,35 @@ func (s *SQSSender) SendFifo(ctx context.Context,
 	return nil
 }
 
+func (s *SQSStore) Receive(ctx context.Context, messages int) (*sqs.ReceiveMessageOutput, error) {
+
+	// pull as many messages as we have worker threads
+	return s.Client.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
+		QueueUrl:            aws.String(s.QueueURL),
+		MaxNumberOfMessages: int32(messages),
+		WaitTimeSeconds:     int32(s.WaitTimeSecs),
+		MessageSystemAttributeNames: []types.MessageSystemAttributeName{
+			types.MessageSystemAttributeNameApproximateReceiveCount,
+		},
+	})
+}
+
+func (s *SQSStore) DeleteMessage(ctx context.Context, message sqstypes.Message) error {
+	if _, err := s.Client.DeleteMessage(ctx, &sqs.DeleteMessageInput{
+		QueueUrl:      aws.String(s.QueueURL),
+		ReceiptHandle: message.ReceiptHandle,
+	}); err != nil {
+		return fmt.Errorf("delete message %s: %w", *message.MessageId, err)
+	}
+
+	return nil
+}
+
 // NewSQSConsumer creates a new SQSConsumer with the
 // given client, queue URL, thread count, wait time,
 // and maximum receive count.
 // If maxReceiveCount is greater than 0, messages exceeding that receive count are deleted.
-func NewSQSConsumer(client *sqs.Client,
+func NewSQSConsumer(sender *SQSStore,
 	queueURL string,
 	threads int,
 	waitTimeSecs int,
@@ -107,10 +137,9 @@ func NewSQSConsumer(client *sqs.Client,
 	}
 
 	return &SQSConsumer{
-		QueueURL:        queueURL,
+		Store:           sender,
 		QueueName:       path.Base(parsedURL.Path),
 		Threads:         threads,
-		Client:          client,
 		WaitTimeSecs:    waitTimeSecs, // default wait time, can be adjusted
 		pool:            pool,
 		backoff:         sys.NewDefaultBackoff(),
@@ -123,18 +152,11 @@ func NewSQSConsumer(client *sqs.Client,
 func (c *SQSConsumer) Consume(ctx context.Context,
 	processMessage func(ctx context.Context, message sqstypes.Message) error) {
 
-	log.Debug().Msgf("start sqs %s", c.QueueURL)
+	log.Debug().Msgf("start sqs %s", c.Store.QueueURL)
 
 	for {
 		// pull as many messages as we have worker threads
-		messageBatch, err := c.Client.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
-			QueueUrl:            aws.String(c.QueueURL),
-			MaxNumberOfMessages: int32(c.Threads),
-			WaitTimeSeconds:     int32(c.WaitTimeSecs),
-			MessageSystemAttributeNames: []types.MessageSystemAttributeName{
-				types.MessageSystemAttributeNameApproximateReceiveCount,
-			},
-		})
+		messageBatch, err := c.Store.Receive(ctx, c.Threads)
 
 		if err != nil {
 			log.Error().Msgf("failed to receive messages: %v", err)
@@ -152,7 +174,7 @@ func (c *SQSConsumer) Consume(ctx context.Context,
 
 				// immediately delete the message from the queue to prevent redelivery while processing
 				log.Debug().Msgf("deleting SQS message %s", messageID)
-				if err := c.DeleteMessage(ctx, message); err != nil {
+				if err := c.Store.DeleteMessage(ctx, message); err != nil {
 					log.Error().Msgf("error deleting SQS message: %v", err)
 				}
 
@@ -170,7 +192,7 @@ func (c *SQSConsumer) Consume(ctx context.Context,
 
 				// Delete messages that have exceeded the maximum receive count
 				if c.MaxReceiveCount > 0 && receiveCount > c.MaxReceiveCount {
-					_ = c.DeleteMessage(ctx, message)
+					_ = c.Store.DeleteMessage(ctx, message)
 
 					log.Warn().Msgf("SQS message %s has been received %d times", messageID, receiveCount)
 					return
@@ -192,17 +214,6 @@ func (c *SQSConsumer) Consume(ctx context.Context,
 			}
 		}
 	}
-}
-
-func (c *SQSConsumer) DeleteMessage(ctx context.Context, message sqstypes.Message) error {
-	if _, err := c.Client.DeleteMessage(ctx, &sqs.DeleteMessageInput{
-		QueueUrl:      aws.String(c.QueueURL),
-		ReceiptHandle: message.ReceiptHandle,
-	}); err != nil {
-		return fmt.Errorf("delete message %s: %w", *message.MessageId, err)
-	}
-
-	return nil
 }
 
 func (c *SQSConsumer) Close() {

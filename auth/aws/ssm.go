@@ -36,7 +36,9 @@ type (
 	}
 )
 
-func NewSSMKeyStore(ssmStore *aws.SSMStore, prefix string, ttl time.Duration) *SSMKeyStore {
+func NewSSMKeyStore(ssmStore *aws.SSMStore,
+	prefix string,
+	ttl time.Duration) *SSMKeyStore {
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
 	}
