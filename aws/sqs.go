@@ -48,8 +48,8 @@ func NewSQSStore(client *sqs.Client, queueURL string) *SQSStore {
 	}
 }
 
-func (s *SQSStore) SetWaitTimeSecs(waitTimeSecs int32) {
-	s.WaitTimeSecs = waitTimeSecs
+func (s *SQSStore) SetWaitTimeSecs(waitTimeSecs int) {
+	s.WaitTimeSecs = int32(waitTimeSecs)
 }
 
 func (s *SQSStore) Send(ctx context.Context, payload []byte) error {
@@ -82,17 +82,25 @@ func (s *SQSStore) SendFifo(ctx context.Context,
 	return nil
 }
 
-func (s *SQSStore) Receive(ctx context.Context, messages int) (*sqs.ReceiveMessageOutput, error) {
+// Messages retrieves a batch of messages from the SQS queue.
+// The number of messages retrieved is determined by the 'messages' parameter.
+func (s *SQSStore) Messages(ctx context.Context, messages int) ([]types.Message, error) {
 
 	// pull as many messages as we have worker threads
-	return s.Client.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
+	output, err := s.Client.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
 		QueueUrl:            aws.String(s.QueueURL),
 		MaxNumberOfMessages: int32(messages),
-		WaitTimeSeconds:     int32(s.WaitTimeSecs),
+		WaitTimeSeconds:     s.WaitTimeSecs,
 		MessageSystemAttributeNames: []types.MessageSystemAttributeName{
 			types.MessageSystemAttributeNameApproximateReceiveCount,
 		},
 	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	return output.Messages, nil
 }
 
 func (s *SQSStore) DeleteMessage(ctx context.Context, message sqstypes.Message) error {
@@ -111,7 +119,6 @@ func (s *SQSStore) DeleteMessage(ctx context.Context, message sqstypes.Message) 
 // and maximum receive count.
 // If maxReceiveCount is greater than 0, messages exceeding that receive count are deleted.
 func NewSQSConsumer(sender *SQSStore,
-	queueURL string,
 	threads int,
 	waitTimeSecs int,
 	maxReceiveCount int,
@@ -131,7 +138,7 @@ func NewSQSConsumer(sender *SQSStore,
 		return nil, fmt.Errorf("unable to create worker pool with threads %d: %w", threads, err)
 	}
 
-	parsedURL, err := url.Parse(queueURL)
+	parsedURL, err := url.Parse(sender.QueueURL)
 	if err != nil {
 		panic(err)
 	}
@@ -156,7 +163,7 @@ func (c *SQSConsumer) Consume(ctx context.Context,
 
 	for {
 		// pull as many messages as we have worker threads
-		messageBatch, err := c.Store.Receive(ctx, c.Threads)
+		messages, err := c.Store.Messages(ctx, c.Threads)
 
 		if err != nil {
 			log.Error().Msgf("failed to receive messages: %v", err)
@@ -164,10 +171,10 @@ func (c *SQSConsumer) Consume(ctx context.Context,
 			continue
 		}
 
-		log.Debug().Msgf("received %d SQS messages on %s", len(messageBatch.Messages), c.QueueName)
+		log.Debug().Msgf("received %d SQS messages on %s", len(messages), c.QueueName)
 
 		// process each message individually using the worker pool
-		for _, message := range messageBatch.Messages {
+		for _, message := range messages {
 			submitErr := c.pool.Submit(func() {
 
 				messageID := GetMessageID(message)

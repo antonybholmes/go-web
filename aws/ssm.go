@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/antonybholmes/go-sys/log"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
@@ -18,24 +19,24 @@ type (
 		prefix string
 	}
 
-	ParamType string
+	ParameterType string
 )
 
 const (
-	ParamTypePublic  ParamType = "public"
-	ParamTypePrivate ParamType = "private"
-	ParamTypeBoth    ParamType = "both"
+	ParameterTypePublic           ParameterType = "public"
+	ParameterTypePrivate          ParameterType = "private"
+	ParameterTypePublicAndPrivate ParameterType = "both"
 )
 
 func NewSSMStore(client *ssm.Client, prefix string) *SSMStore {
 	return &SSMStore{
 		client: client,
-		prefix: prefix,
+		prefix: FormatPrefix(prefix),
 	}
 }
 
 func (s *SSMStore) DeleteParam(ctx context.Context, name string) (*ssm.DeleteParameterOutput, error) {
-	key := path.Join(s.prefix, name)
+	key := s.formatKey(name)
 
 	input := &ssm.DeleteParameterInput{
 		Name: aws.String(key),
@@ -45,7 +46,9 @@ func (s *SSMStore) DeleteParam(ctx context.Context, name string) (*ssm.DeletePar
 }
 
 func (s *SSMStore) GetSecureParam(ctx context.Context, name string) (*ssm.GetParameterOutput, error) {
-	key := path.Join(s.prefix, name)
+	key := s.formatKey(name)
+
+	log.Debug().Msgf("Getting secure parameter for key: %s", key)
 
 	input := &ssm.GetParameterInput{
 		Name:           aws.String(key),
@@ -79,8 +82,16 @@ func (s *SSMStore) GetSecureValue(ctx context.Context, name string) (string, err
 	return *param.Parameter.Value, nil
 }
 
+func (s *SSMStore) GetValue(ctx context.Context, name string) (string, error) {
+	param, err := s.GetParam(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	return *param.Parameter.Value, nil
+}
+
 func (s *SSMStore) GetParam(ctx context.Context, name string) (*ssm.GetParameterOutput, error) {
-	key := path.Join(s.prefix, name)
+	key := s.formatKey(name)
 
 	input := &ssm.GetParameterInput{
 		Name: aws.String(key),
@@ -90,7 +101,7 @@ func (s *SSMStore) GetParam(ctx context.Context, name string) (*ssm.GetParameter
 }
 
 func (s *SSMStore) AddParam(ctx context.Context, name string, value string) (*ssm.PutParameterOutput, error) {
-	key := path.Join(s.prefix, name)
+	key := s.formatKey(name)
 
 	input := &ssm.PutParameterInput{
 		Name:      aws.String(key),
@@ -103,7 +114,7 @@ func (s *SSMStore) AddParam(ctx context.Context, name string, value string) (*ss
 }
 
 func (s *SSMStore) AddSecureParam(ctx context.Context, name string, value string) (*ssm.PutParameterOutput, error) {
-	key := path.Join(s.prefix, name)
+	key := s.formatKey(name)
 
 	input := &ssm.PutParameterInput{
 		Name:      aws.String(key),
@@ -115,12 +126,10 @@ func (s *SSMStore) AddSecureParam(ctx context.Context, name string, value string
 	return s.client.PutParameter(ctx, input)
 }
 
-func (s *SSMStore) ListParams(ctx context.Context, prefix string, paramType ParamType) ([]ssmtypes.Parameter, error) {
-	prefix = path.Join(s.prefix, prefix)
-
-	if !strings.HasSuffix(prefix, "/") {
-		prefix += "/"
-	}
+func (s *SSMStore) ListParams(ctx context.Context,
+	prefix string,
+	paramType ParameterType) ([]ssmtypes.Parameter, error) {
+	prefix = s.formatPrefix(prefix)
 
 	paginator := ssm.NewGetParametersByPathPaginator(s.client, &ssm.GetParametersByPathInput{
 		Path:           aws.String(prefix),
@@ -136,8 +145,8 @@ func (s *SSMStore) ListParams(ctx context.Context, prefix string, paramType Para
 			return nil, err
 		}
 		for _, param := range page.Parameters {
-			if (paramType == ParamTypePublic && param.Type != types.ParameterTypeString) ||
-				(paramType == ParamTypePrivate && param.Type != types.ParameterTypeSecureString) {
+			if (paramType == ParameterTypePublic && param.Type != types.ParameterTypeString) ||
+				(paramType == ParameterTypePrivate && param.Type != types.ParameterTypeSecureString) {
 				continue
 			}
 
@@ -148,6 +157,26 @@ func (s *SSMStore) ListParams(ctx context.Context, prefix string, paramType Para
 	return params, nil
 }
 
+// formatKey formats the given key by prepending the store prefix and ensuring it starts with a "/".
+func (s *SSMStore) formatKey(key string) string {
+	key = path.Join(s.prefix, key)
+
+	// Key must start with a "/" to be a valid SSM parameter key.
+	if !strings.HasPrefix(key, "/") {
+		key = "/" + key
+	}
+
+	return key
+}
+
+// formatPrefix formats the given prefix by prepending the store prefix, ensuring it starts with a "/",
+// and ensuring it ends with a "/" to be a valid partial SSM parameter path.
+func (s *SSMStore) formatPrefix(prefix string) string {
+	prefix = s.formatKey(prefix)
+
+	return FormatPrefix(prefix)
+}
+
 func (s *SSMStore) Client() *ssm.Client {
 	return s.client
 }
@@ -155,4 +184,14 @@ func (s *SSMStore) Client() *ssm.Client {
 // Bucket returns the name of the S3 bucket associated with the store.
 func (s *SSMStore) Prefix() string {
 	return s.prefix
+}
+
+func FormatPrefix(prefix string) string {
+
+	// Prefix must end with a "/" to be a valid partial SSM parameter path.
+	if !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
+	}
+
+	return prefix
 }

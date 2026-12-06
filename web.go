@@ -50,7 +50,8 @@ type (
 	// LowerString automatically normalizes bound values to lowercase.
 	LowerString string
 
-	// Can represent a signed URL with an optional expiration time and display text.
+	// Represents a URL with an optional expiration time and display text
+	// to support signed urls.
 	SignedURL struct {
 		ExpiresAt time.Time `json:"expiresAt,omitempty"`
 		URL       string    `json:"url"`

@@ -20,6 +20,7 @@ import (
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-web/auth"
 	"github.com/antonybholmes/go-web/aws"
+	awsweb "github.com/antonybholmes/go-web/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	ssmtypes "github.com/aws/aws-sdk-go-v2/service/ssm/types"
 	"github.com/golang-jwt/jwt/v5"
@@ -37,14 +38,13 @@ type (
 )
 
 func NewSSMKeyStore(ssmStore *aws.SSMStore,
-	prefix string,
 	ttl time.Duration) *SSMKeyStore {
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
 	}
 	return &SSMKeyStore{
 		ssmStore: ssmStore,
-		prefix:   prefix,
+		prefix:   awsweb.FormatPrefix("/keys/jwt"),
 		cacheTTL: ttl,
 	}
 }
@@ -200,7 +200,7 @@ func (s *SSMKeyStore) LoadKeys(ctx context.Context) ([]*auth.LoadedKey, error) {
 
 func (s *SSMKeyStore) RefreshKeys(ctx context.Context) ([]*auth.LoadedKey, error) {
 
-	items, err := s.ssmStore.ListParams(ctx, s.prefix, aws.ParamTypeBoth)
+	items, err := s.ssmStore.ListParams(ctx, s.prefix, aws.ParameterTypePublicAndPrivate)
 	if err != nil {
 		return nil, err
 	}

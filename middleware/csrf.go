@@ -1,4 +1,4 @@
-package csrf
+package middleware
 
 import (
 	"crypto/rand"
@@ -11,7 +11,7 @@ import (
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/auth"
-	"github.com/antonybholmes/go-web/middleware"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -21,8 +21,8 @@ const (
 )
 
 var (
-	ErrCSRFTokenMissing = middleware.NewTokenError("token missing")
-	ErrCSRFTokenInvalid = middleware.NewTokenError("token invalid")
+	ErrCSRFTokenMissing = NewTokenError("token missing")
+	ErrCSRFTokenInvalid = NewTokenError("token invalid")
 )
 
 // func (e *CSRFError) Error() string {
@@ -132,7 +132,7 @@ func GenerateCSRFToken() (string, error) {
 	}
 
 	// make safe for URL and cookie, and remove padding
-	return base64.RawURLEncoding.EncodeToString(b), nil //StdEncoding
+	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
 type CsrfTokenResp struct {

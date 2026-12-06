@@ -14,8 +14,8 @@ import (
 type (
 	// HttpError represents an HTTP error with a status code and message
 	HttpError struct {
-		Code    int
 		Message string
+		Code    int
 	}
 )
 

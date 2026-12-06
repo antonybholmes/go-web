@@ -25,11 +25,11 @@ import (
 
 type (
 	LoadedKey struct {
-		KID        string
 		PublicKey  crypto.PublicKey
-		PrivateKey crypto.Signer // Nil if this is a retired public-only key
-		Alg        jwkset.ALG
+		PrivateKey crypto.Signer
 		Method     jwt.SigningMethod
+		KID        string
+		Alg        jwkset.ALG
 		ModTime    int64
 	}
 
@@ -217,6 +217,8 @@ func ParseECDSAPublicPEM(path string) (crypto.PublicKey, jwkset.ALG, jwt.Signing
 	return ScanECDSAPublicPEM(b)
 }
 
+// ScanECDSAPublicPEM scans a PEM-encoded ECDSA public key from bytes and returns
+// the corresponding crypto.PublicKey, JWK algorithm, and JWT signing method.
 func ScanECDSAPublicPEM(b []byte) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod, error) {
 	block, _ := pem.Decode(b)
 	if block == nil {
@@ -252,57 +254,6 @@ func ScanECDSAPublicPEM(b []byte) (crypto.PublicKey, jwkset.ALG, jwt.SigningMeth
 	default:
 		return nil, "", nil, errors.New("unsupported public key type")
 	}
-
-	// b, err := os.ReadFile(path)
-	// if err != nil {
-	// 	return nil, "", err
-	// }
-
-	// jwt.parse
-
-	// ecPub, err := jwt.ParseECPublicKeyFromPEM(b)
-	// if err != nil {
-	// 	return nil, "", err
-	// }
-
-	// switch ecPub.Curve {
-	// case elliptic.P256():
-	// 	return ecPub, jwkset.AlgES256, nil
-	// case elliptic.P384():
-	// 	return ecPub, jwkset.AlgES384, nil
-	// case elliptic.P521():
-	// 	return ecPub, jwkset.AlgES512, nil
-	// default:
-	// 	return nil, "", errors.New("unsupported elliptic curve")
-	// }
-
-	// b, err := os.ReadFile(path)
-	// if err != nil {
-	// 	return nil, "", err
-	// }
-	// block, _ := pem.Decode(b)
-	// if block == nil {
-	// 	return nil, "", errors.New("invalid PEM block")
-	// }
-	// pub, err := x509.ParsePKIXPublicKey(block.Bytes)
-	// if err != nil {
-	// 	return nil, "", err
-	// }
-	// ecPub, ok := pub.(*ecdsa.PublicKey)
-	// if !ok {
-	// 	return nil, "", errors.New("not an ECDSA public key")
-	// }
-
-	// switch ecPub.Curve {
-	// case elliptic.P256():
-	// 	return ecPub, jwkset.AlgES256, nil
-	// case elliptic.P384():
-	// 	return ecPub, jwkset.AlgES384, nil
-	// case elliptic.P521():
-	// 	return ecPub, jwkset.AlgES512, nil
-	// default:
-	// 	return nil, "", errors.New("unsupported elliptic curve")
-	// }
 }
 
 func ParseECDSAPrivatePEM(path string) (crypto.Signer, error) {
@@ -326,24 +277,6 @@ func ScanECDSAPrivatePEM(b []byte) (crypto.Signer, error) {
 	}
 
 	return nil, errors.New("failed to parse private key as ECDSA or RSA")
-
-	// b, err := os.ReadFile(path)
-	// if err != nil {
-	// 	return nil, err
-	// }
-	// block, _ := pem.Decode(b)
-	// if block == nil {
-	// 	return nil, errors.New("invalid PEM block")
-	// }
-	// priv, err := x509.ParsePKCS8PrivateKey(block.Bytes)
-	// if err != nil {
-	// 	return nil, err
-	// }
-	// ecPriv, ok := priv.(*ecdsa.PrivateKey)
-	// if !ok {
-	// 	return nil, errors.New("not an ECDSA private key")
-	// }
-	// return ecPriv, nil
 }
 
 // ParseKeyFilename parses "<kid>.<method>.<public|private>.pem"
