@@ -185,13 +185,3 @@ func (s *SSMStore) Client() *ssm.Client {
 func (s *SSMStore) Prefix() string {
 	return s.prefix
 }
-
-func FormatPrefix(prefix string) string {
-
-	// Prefix must end with a "/" to be a valid partial SSM parameter path.
-	if !strings.HasSuffix(prefix, "/") {
-		prefix += "/"
-	}
-
-	return prefix
-}

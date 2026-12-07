@@ -324,3 +324,13 @@ func (s *S3Store) Move(ctx context.Context, sourceKey, destinationKey string) er
 
 	return nil
 }
+
+func FormatPrefix(prefix string) string {
+
+	// Prefix must end with a "/" to be a valid partial SSM parameter path.
+	if !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
+	}
+
+	return prefix
+}
