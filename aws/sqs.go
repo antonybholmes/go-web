@@ -41,6 +41,7 @@ type (
 
 // NewSQSStore creates a new instance of SQSStore with the given SQS client and queue URL.
 func NewSQSStore(client *sqs.Client, queueURL string) *SQSStore {
+	log.Debug().Msgf("Creating SQS store for queue URL: %s", queueURL)
 	return &SQSStore{
 		Client:       client,
 		QueueURL:     queueURL,

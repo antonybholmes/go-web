@@ -300,7 +300,7 @@ func (s *S3Store) List(ctx context.Context, prefix string) ([]s3types.Object, er
 func (s *S3Store) Copy(ctx context.Context, sourceKey, destinationKey string) error {
 	input := s3.CopyObjectInput{
 		Bucket:     aws.String(s.bucket),
-		CopySource: aws.String(fmt.Sprintf("%s/%s", s.bucket, sourceKey)),
+		CopySource: aws.String(path.Join(s.bucket, sourceKey)),
 		Key:        aws.String(destinationKey),
 	}
 
