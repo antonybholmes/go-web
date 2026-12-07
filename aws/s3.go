@@ -119,6 +119,10 @@ func (s *S3Store) ZipAndUpload(ctx context.Context,
 // ObjectReader returns an io.ReadCloser for reading the contents of an S3 object.
 // The caller is responsible for closing the reader.
 func (s *S3Store) ObjectReader(ctx context.Context, key string) (io.ReadCloser, error) {
+	log.Debug().
+		Str("key", key).
+		Str("bucket", s.bucket).
+		Msg("Reading S3 object")
 	input := s3.GetObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),
