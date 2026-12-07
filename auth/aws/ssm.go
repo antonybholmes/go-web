@@ -47,7 +47,6 @@ func NewSSMKeyStore(ssmStore *aws.SSMStore) *SSMKeyStore {
 }
 
 func NewSSMJWTKeyStore(ssmStore *aws.SSMStore) *SSMKeyStore {
-
 	return NewSSMKeyStore(ssmStore).SetPrefix("/keys/jwt")
 }
 
