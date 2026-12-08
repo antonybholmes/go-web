@@ -23,25 +23,22 @@ type (
 
 	// S3Bucket represents an S3 bucket with its name, display name, and region.
 	S3Bucket struct {
-		Name        string `yaml:"name" db:"name" json:"name"` // Shadows UUIDEntity.Name and omits it from JSON
-		DisplayName string `yaml:"displayName" db:"display_name" json:"displayName,omitempty"`
-		Region      string `yaml:"region" db:"region" json:"region,omitempty"`
+		Name        string `db:"name" yaml:"name" json:"name"` // Shadows UUIDEntity.Name and omits it from JSON
+		DisplayName string `db:"display_name" yaml:"displayName" json:"displayName,omitempty"`
+		Region      string `db:"region" yaml:"region" json:"region,omitempty"`
 	}
 
 	S3DBBucket struct {
 		sysdb.UUIDEntity
 		S3Bucket
-		Name string `db:"name" json:"-"` // Shadows UUIDEntity.Name and omits it from JSON
+		// Shadows UUIDEntity.Name and exposes the bucket name in JSON.
+		Name string `db:"name" json:"name"`
 	}
 
 	S3Store struct {
 		client *s3.Client
 		bucket *S3Bucket
 	}
-)
-
-const (
-	ContentTypeHeader = "Content-Type"
 )
 
 func NewS3Store(client *s3.Client, bucket *S3Bucket) *S3Store {

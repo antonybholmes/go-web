@@ -21,6 +21,7 @@ type (
 const (
 	ParameterModeDev  ParameterMode = "dev"
 	ParameterModeProd ParameterMode = "prod"
+	// For params that do not have separate dev or prod versions in SSM
 	ParameterModeNone ParameterMode = "none"
 )
 
@@ -40,7 +41,7 @@ func (s *SSMSettingsStore) SetPrefix(prefix string) {
 	s.prefix = FormatPrefix(prefix)
 }
 
-func (s *SSMSettingsStore) GetSetting(ctx context.Context, key string, mode ParameterMode) (string, error) {
+func (s *SSMSettingsStore) GetSetting(ctx context.Context, key string, mode ParameterMode) string {
 	if mode == ParameterModeNone {
 		return s.ssmStore.GetValue(ctx, path.Join(s.prefix, key))
 	}
@@ -48,25 +49,20 @@ func (s *SSMSettingsStore) GetSetting(ctx context.Context, key string, mode Para
 	return s.ssmStore.GetValue(ctx, path.Join(s.prefix, string(mode), key))
 }
 
-func (s *SSMSettingsStore) GetJsonSetting(ctx context.Context, key string, mode ParameterMode, v any) error {
-	setting, err := s.GetSetting(ctx, key, mode)
-	if err != nil {
-		return err
-	}
+func (s *SSMSettingsStore) GetJsonSetting(ctx context.Context, key string, mode ParameterMode, v any) {
+	setting := s.GetSetting(ctx, key, mode)
 
-	err = json.Unmarshal([]byte(setting), v)
+	err := json.Unmarshal([]byte(setting), v)
 	if err != nil {
-		return err
+		log.Fatal().Err(err).Msgf("Failed to unmarshal JSON setting for key: %s", key)
 	}
-
-	return nil
 }
 
-func (s *SSMSettingsStore) GetSecureSetting(ctx context.Context, key string) (string, error) {
+func (s *SSMSettingsStore) GetSecureSetting(ctx context.Context, key string) string {
 	return s.getSecureSetting(ctx, key, ParameterModeNone)
 }
 
-func (s *SSMSettingsStore) getSecureSetting(ctx context.Context, key string, mode ParameterMode) (string, error) {
+func (s *SSMSettingsStore) getSecureSetting(ctx context.Context, key string, mode ParameterMode) string {
 	if mode == ParameterModeNone {
 		return s.ssmStore.GetSecureValue(ctx, path.Join(s.prefix, key))
 	}
@@ -75,8 +71,9 @@ func (s *SSMSettingsStore) getSecureSetting(ctx context.Context, key string, mod
 	return s.ssmStore.GetSecureValue(ctx, path.Join(s.prefix, string(mode), key))
 }
 
-// Auto decides if in prod or dev based on env and retrieves the secure setting from SSM
-func (s *SSMSettingsStore) GetAutoSecureSetting(ctx context.Context, key string) (string, error) {
+// Auto decides if in prod or dev based on env and retrieves the
+// relevant secure setting from SSM with a /dev or /prod prefix based on the environment
+func (s *SSMSettingsStore) GetSecureAutoSetting(ctx context.Context, key string) string {
 
 	var mode ParameterMode
 
@@ -92,7 +89,7 @@ func (s *SSMSettingsStore) GetAutoSecureSetting(ctx context.Context, key string)
 }
 
 // Auto decides if in prod or dev based on the mode provided
-func (s *SSMSettingsStore) GetAutoSetting(ctx context.Context, key string) (string, error) {
+func (s *SSMSettingsStore) GetAutoSetting(ctx context.Context, key string) string {
 
 	var mode ParameterMode
 

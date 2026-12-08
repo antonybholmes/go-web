@@ -45,7 +45,7 @@ func (s *SSMStore) DeleteParam(ctx context.Context, name string) (*ssm.DeletePar
 	return s.client.DeleteParameter(ctx, input)
 }
 
-func (s *SSMStore) GetSecureParam(ctx context.Context, name string) (*ssm.GetParameterOutput, error) {
+func (s *SSMStore) GetSecureParam(ctx context.Context, name string) *ssm.GetParameterOutput {
 	key := s.formatKey(name)
 
 	log.Debug().Msgf("Getting secure parameter for key: %s", key)
@@ -55,52 +55,55 @@ func (s *SSMStore) GetSecureParam(ctx context.Context, name string) (*ssm.GetPar
 		WithDecryption: aws.Bool(true),
 	}
 
-	return s.client.GetParameter(ctx, input)
+	param, err := s.client.GetParameter(ctx, input)
+	if err != nil {
+		log.Fatal().Err(err).Msgf("Failed to get secure parameter for key: %s", key)
+	}
+
+	return param
 }
 
 // GetSecureBase64 retrieves the secure parameter value and decodes it from base64
 // as a byte slice.
-func (s *SSMStore) GetSecureBase64(ctx context.Context, name string) ([]byte, error) {
-	v, err := s.GetSecureValue(ctx, name)
-	if err != nil {
-		return nil, err
-	}
+func (s *SSMStore) GetSecureBase64(ctx context.Context, name string) []byte {
+	v := s.GetSecureValue(ctx, name)
 
 	bytes, err := base64.StdEncoding.DecodeString(v)
 	if err != nil {
-		return nil, err
+		log.Fatal().Err(err).Msgf("Failed to decode base64 for key: %s", name)
 	}
 
-	return bytes, nil
+	return bytes
 }
 
-func (s *SSMStore) GetSecureValue(ctx context.Context, name string) (string, error) {
-	param, err := s.GetSecureParam(ctx, name)
-	if err != nil {
-		return "", err
-	}
-	return *param.Parameter.Value, nil
+func (s *SSMStore) GetSecureValue(ctx context.Context, name string) string {
+	param := s.GetSecureParam(ctx, name)
+
+	return *param.Parameter.Value
 }
 
-func (s *SSMStore) GetValue(ctx context.Context, name string) (string, error) {
-	param, err := s.GetParam(ctx, name)
-	if err != nil {
-		return "", err
-	}
-	return *param.Parameter.Value, nil
+func (s *SSMStore) GetValue(ctx context.Context, name string) string {
+	param := s.GetParam(ctx, name)
+
+	return *param.Parameter.Value
 }
 
-func (s *SSMStore) GetParam(ctx context.Context, name string) (*ssm.GetParameterOutput, error) {
+func (s *SSMStore) GetParam(ctx context.Context, name string) *ssm.GetParameterOutput {
 	key := s.formatKey(name)
 
 	input := &ssm.GetParameterInput{
 		Name: aws.String(key),
 	}
 
-	return s.client.GetParameter(ctx, input)
+	param, err := s.client.GetParameter(ctx, input)
+	if err != nil {
+		log.Fatal().Err(err).Msgf("Failed to get parameter for key: %s", name)
+	}
+
+	return param
 }
 
-func (s *SSMStore) AddParam(ctx context.Context, name string, value string) (*ssm.PutParameterOutput, error) {
+func (s *SSMStore) AddParam(ctx context.Context, name string, value string) *ssm.PutParameterOutput {
 	key := s.formatKey(name)
 
 	input := &ssm.PutParameterInput{
@@ -110,10 +113,14 @@ func (s *SSMStore) AddParam(ctx context.Context, name string, value string) (*ss
 		Overwrite: aws.Bool(true), // Set to true to update an existing parameter
 	}
 
-	return s.client.PutParameter(ctx, input)
+	param, err := s.client.PutParameter(ctx, input)
+	if err != nil {
+		log.Fatal().Err(err).Msgf("Failed to add parameter for key: %s", name)
+	}
+	return param
 }
 
-func (s *SSMStore) AddSecureParam(ctx context.Context, name string, value string) (*ssm.PutParameterOutput, error) {
+func (s *SSMStore) AddSecureParam(ctx context.Context, name string, value string) *ssm.PutParameterOutput {
 	key := s.formatKey(name)
 
 	input := &ssm.PutParameterInput{
@@ -123,12 +130,16 @@ func (s *SSMStore) AddSecureParam(ctx context.Context, name string, value string
 		Overwrite: aws.Bool(true), // Set to true to update an existing parameter
 	}
 
-	return s.client.PutParameter(ctx, input)
+	param, err := s.client.PutParameter(ctx, input)
+	if err != nil {
+		log.Fatal().Err(err).Msgf("Failed to add secure parameter for key: %s", name)
+	}
+	return param
 }
 
 func (s *SSMStore) ListParams(ctx context.Context,
 	prefix string,
-	paramType ParameterType) ([]ssmtypes.Parameter, error) {
+	paramType ParameterType) []ssmtypes.Parameter {
 	prefix = s.formatPrefix(prefix)
 
 	paginator := ssm.NewGetParametersByPathPaginator(s.client, &ssm.GetParametersByPathInput{
@@ -142,7 +153,7 @@ func (s *SSMStore) ListParams(ctx context.Context,
 	for paginator.HasMorePages() {
 		page, err := paginator.NextPage(ctx)
 		if err != nil {
-			return nil, err
+			log.Fatal().Err(err).Msgf("Failed to list parameters for prefix: %s", prefix)
 		}
 		for _, param := range page.Parameters {
 			if (paramType == ParameterTypePublic && param.Type != types.ParameterTypeString) ||
@@ -154,7 +165,7 @@ func (s *SSMStore) ListParams(ctx context.Context,
 		}
 	}
 
-	return params, nil
+	return params
 }
 
 // formatKey formats the given key by prepending the store prefix and ensuring it starts with a "/".

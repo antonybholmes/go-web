@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path"
 	"sort"
 	"uuid"
@@ -49,10 +48,7 @@ func (s *S3KeyStore) LoadKeys(ctx context.Context) (*auth.KeyBundle, error) {
 
 	for _, item := range items {
 
-		keyFileInfo, err := auth.ParseKeyFilename(*item.Key)
-		if err != nil {
-			return nil, err
-		}
+		keyFileInfo := auth.ParseKeyFilename(*item.Key)
 
 		objMap[keyFileInfo.KID] = item
 
@@ -109,10 +105,7 @@ func (s *S3KeyStore) LoadKeys(ctx context.Context) (*auth.KeyBundle, error) {
 
 		log.Debug().Msgf("Loading public key with KID: %s, path: %s", kid, pubPath)
 
-		pubKey, alg, method, err := auth.ScanECDSAPublicPEM(publicBytes)
-		if err != nil {
-			return nil, fmt.Errorf("failed loading %s: %w", pubPath, err)
-		}
+		pubKey, alg, method := auth.ScanECDSAPublicPEM(publicBytes)
 
 		// Register public key in jwkset for /.well-known/jwks.json
 		jwk, err := jwkset.NewJWKFromKey(pubKey,
@@ -142,14 +135,7 @@ func (s *S3KeyStore) LoadKeys(ctx context.Context) (*auth.KeyBundle, error) {
 
 		log.Debug().Msgf("Loading private key with KID: %s, path: %s", kid, privateKF)
 
-		privKey, err := auth.ScanECDSAPrivatePEM(privateBytes)
-		if os.IsNotExist(err) {
-			continue
-		}
-
-		if err != nil {
-			return nil, err
-		}
+		privKey := auth.ScanECDSAPrivatePEM(privateBytes)
 
 		entry.PrivateKey = privKey
 		signingCandidates = append(signingCandidates, &entry)

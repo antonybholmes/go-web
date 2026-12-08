@@ -120,20 +120,13 @@ func LoadKeysFromDir(ctx context.Context, dir string) (*KeyBundle, error) {
 	var signingCandidates []*LoadedKey
 
 	for _, pubPath := range pubFiles {
-		keyFileInfo, err := ParseKeyFilename(pubPath)
-
-		if err != nil {
-			return nil, err
-		}
+		keyFileInfo := ParseKeyFilename(pubPath)
 
 		kid := keyFileInfo.KID
 
 		log.Debug().Msgf("Loading public key with KID: %s, path: %s", kid, pubPath)
 
-		pubKey, alg, method, err := ParseECDSAPublicPEM(pubPath)
-		if err != nil {
-			return nil, fmt.Errorf("failed loading %s: %w", pubPath, err)
-		}
+		pubKey, alg, method := ParseECDSAPublicPEM(pubPath)
 
 		// Register public key in jwkset for /.well-known/jwks.json
 		jwk, err := jwkset.NewJWKFromKey(pubKey,
@@ -177,14 +170,7 @@ func LoadKeysFromDir(ctx context.Context, dir string) (*KeyBundle, error) {
 
 		log.Debug().Msgf("Loading private key with KID: %s, path: %s", kid, privatePath)
 
-		privKey, err := ParseECDSAPrivatePEM(privatePath)
-		if os.IsNotExist(err) {
-			continue
-		}
-
-		if err != nil {
-			return nil, err
-		}
+		privKey := ParseECDSAPrivatePEM(privatePath)
 
 		entry.PrivateKey = privKey
 		signingCandidates = append(signingCandidates, entry)
@@ -208,10 +194,10 @@ func LoadKeysFromDir(ctx context.Context, dir string) (*KeyBundle, error) {
 	}, nil
 }
 
-func ParseECDSAPublicPEM(path string) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod, error) {
+func ParseECDSAPublicPEM(path string) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, "", nil, err
+		log.Fatal().Err(err).Msg("Failed to read public key PEM file")
 	}
 
 	return ScanECDSAPublicPEM(b)
@@ -219,82 +205,85 @@ func ParseECDSAPublicPEM(path string) (crypto.PublicKey, jwkset.ALG, jwt.Signing
 
 // ScanECDSAPublicPEM scans a PEM-encoded ECDSA public key from bytes and returns
 // the corresponding crypto.PublicKey, JWK algorithm, and JWT signing method.
-func ScanECDSAPublicPEM(b []byte) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod, error) {
+func ScanECDSAPublicPEM(b []byte) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod) {
 	block, _ := pem.Decode(b)
 	if block == nil {
-		return nil, "", nil, errors.New("invalid PEM block")
+		log.Fatal().Err(errors.New("invalid PEM block")).Msg("Failed to decode PEM block")
 	}
 
 	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
 	if err != nil {
-		return nil, "", nil, err
+		log.Fatal().Err(err).Msg("Failed to parse PKIX public key")
 	}
 
 	switch k := pub.(type) {
 	case *ecdsa.PublicKey:
 		switch k.Curve {
 		case elliptic.P256():
-			return k, jwkset.AlgES256, jwt.SigningMethodES256, nil
+			return k, jwkset.AlgES256, jwt.SigningMethodES256
 		case elliptic.P384():
-			return k, jwkset.AlgES384, jwt.SigningMethodES384, nil
+			return k, jwkset.AlgES384, jwt.SigningMethodES384
 		case elliptic.P521():
-			return k, jwkset.AlgES512, jwt.SigningMethodES512, nil
+			return k, jwkset.AlgES512, jwt.SigningMethodES512
 		default:
-			return nil, "", nil, errors.New("unsupported elliptic curve")
+			log.Fatal().Err(errors.New("unsupported elliptic curve")).Msg("Unsupported elliptic curve")
 		}
 
 	case *rsa.PublicKey:
 		// Enforce at least 2048-bit RSA (3072-bit+ recommended)
 		if k.N.BitLen() < 2048 {
-			return nil, "", nil, errors.New("RSA key must be at least 2048 bits")
+			log.Fatal().Err(errors.New("RSA key must be at least 2048 bits")).Msg("RSA key too short")
 		}
 		// RS256 is standard for RSA JWKS; swap to AlgPS256 / SigningMethodPS256 if you prefer RSA-PSS
-		return k, jwkset.AlgRS256, jwt.SigningMethodRS256, nil
+		return k, jwkset.AlgRS256, jwt.SigningMethodRS256
 
 	default:
-		return nil, "", nil, errors.New("unsupported public key type")
+		log.Fatal().Err(errors.New("unsupported public key type")).Msg("Unsupported public key type")
 	}
+
+	return nil, jwkset.AlgNone, nil
 }
 
-func ParseECDSAPrivatePEM(path string) (crypto.Signer, error) {
+func ParseECDSAPrivatePEM(path string) crypto.Signer {
 
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		log.Fatal().Err(err).Msg("Failed to read private key PEM file")
 	}
 
 	return ScanECDSAPrivatePEM(b)
 }
 
-func ScanECDSAPrivatePEM(b []byte) (crypto.Signer, error) {
+func ScanECDSAPrivatePEM(b []byte) crypto.Signer {
 	// Try ECDSA first (supports PKCS#8 and SEC 1), then RSA (supports PKCS#8 and PKCS#1)
 	if ecPriv, err := jwt.ParseECPrivateKeyFromPEM(b); err == nil {
-		return ecPriv, nil
+		return ecPriv
 	}
 
 	if rsaPriv, err := jwt.ParseRSAPrivateKeyFromPEM(b); err == nil {
-		return rsaPriv, nil
+		return rsaPriv
 	}
 
-	return nil, errors.New("failed to parse private key as ECDSA or RSA")
+	log.Fatal().Err(errors.New("failed to parse private key as ECDSA or RSA")).Msg("Failed to parse private key")
+	return nil
 }
 
 // ParseKeyFilename parses "<kid>.<method>.<public|private>.pem"
-func ParseKeyFilename(path string) (KeyFileInfo, error) {
+func ParseKeyFilename(path string) KeyFileInfo {
 	base := filepath.Base(path)
 	parts := strings.Split(base, ".")
 
 	// Expect exactly 4 parts: [kid, method, "public"|"private", "pem"]
 	if len(parts) != 4 || parts[3] != "pem" {
-		return KeyFileInfo{}, fmt.Errorf("invalid key filename %q: expected <kid>.<method>.<public|private>.pem", base)
+		log.Fatal().Err(errors.New("invalid key filename")).Msgf("Invalid key filename %q: expected <kid>.<method>.<public|private>.pem", base)
 	}
 
 	if parts[0] == "" || parts[1] == "" {
-		return KeyFileInfo{}, fmt.Errorf("missing kid or method in filename %q", base)
+		log.Fatal().Err(errors.New("missing kid or method")).Msgf("Missing kid or method in filename %q", base)
 	}
 
 	if parts[2] != "public" && parts[2] != "private" {
-		return KeyFileInfo{}, fmt.Errorf("invalid key kind %q in %q: expected public or private", parts[2], base)
+		log.Fatal().Err(errors.New("invalid key kind")).Msgf("Invalid key kind %q in %q: expected public or private", parts[2], base)
 	}
 
 	return KeyFileInfo{
@@ -303,5 +292,5 @@ func ParseKeyFilename(path string) (KeyFileInfo, error) {
 		KID:    parts[0],
 		Method: parts[1],
 		Kind:   parts[2],
-	}, nil
+	}
 }

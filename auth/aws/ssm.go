@@ -9,7 +9,6 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
-	"fmt"
 	"path"
 	"sort"
 	"sync"
@@ -41,7 +40,7 @@ func NewSSMKeyStore(ssmStore *aws.SSMStore) *SSMKeyStore {
 
 	return &SSMKeyStore{
 		ssmStore: ssmStore,
-		prefix:   awsweb.FormatPrefix("/keys"),
+		prefix:   "/keys",
 		cacheTTL: 5 * time.Minute,
 	}
 }
@@ -70,7 +69,7 @@ func (s *SSMKeyStore) SetCacheTTL(ttl time.Duration) {
 	s.cacheTTL = ttl
 }
 
-func (s *SSMKeyStore) GenerateES384KeyPair(ctx context.Context) (string, error) {
+func (s *SSMKeyStore) GenerateES384KeyPair(ctx context.Context) string {
 
 	// 1. Generate a unique UUID for the kid
 	kid := uuid.NewV7().String()
@@ -78,13 +77,13 @@ func (s *SSMKeyStore) GenerateES384KeyPair(ctx context.Context) (string, error) 
 	// 2. Generate a P-384 (ES384) ECDSA key pair
 	privKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
-		return "", err
+		log.Fatal().Err(err).Msg("Failed to generate ECDSA key")
 	}
 
 	// 3. Marshal and write private key (PKCS#8) with strict 0600 permissions
 	privDER, err := x509.MarshalPKCS8PrivateKey(privKey)
 	if err != nil {
-		return "", err
+		log.Fatal().Err(err).Msg("Failed to marshal private key")
 	}
 
 	privPEM := pem.EncodeToMemory(&pem.Block{
@@ -94,14 +93,12 @@ func (s *SSMKeyStore) GenerateES384KeyPair(ctx context.Context) (string, error) 
 
 	privPath := kid + ".es384.private.pem"
 
-	if _, err := s.AddPEM(ctx, privPath, privPEM, true); err != nil {
-		return "", err
-	}
+	s.AddPEM(ctx, privPath, privPEM, true)
 
 	// 4. Marshal and write public key (PKIX / SPKI)
 	pubDER, err := x509.MarshalPKIXPublicKey(&privKey.PublicKey)
 	if err != nil {
-		return "", err
+		log.Fatal().Err(err).Msg("Failed to marshal public key")
 	}
 
 	pubPEM := pem.EncodeToMemory(&pem.Block{
@@ -113,14 +110,12 @@ func (s *SSMKeyStore) GenerateES384KeyPair(ctx context.Context) (string, error) 
 
 	log.Debug().Msgf("Adding public key to SSM at path: %s", pubPath)
 
-	if _, err := s.AddPEM(ctx, pubPath, pubPEM, false); err != nil {
-		return "", err
-	}
+	s.AddPEM(ctx, pubPath, pubPEM, false)
 
-	return kid, nil
+	return kid
 }
 
-func (s *SSMKeyStore) AddPEM(ctx context.Context, key string, pemBytes []byte, secure bool) (*ssm.PutParameterOutput, error) {
+func (s *SSMKeyStore) AddPEM(ctx context.Context, key string, pemBytes []byte, secure bool) *ssm.PutParameterOutput {
 	key = path.Join(s.prefix, key)
 
 	if secure {
@@ -129,41 +124,32 @@ func (s *SSMKeyStore) AddPEM(ctx context.Context, key string, pemBytes []byte, s
 	return s.ssmStore.AddParam(ctx, key, string(pemBytes))
 }
 
-func (s *SSMKeyStore) GetPublicPEM(ctx context.Context, key string) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod, error) {
+func (s *SSMKeyStore) GetPublicPEM(ctx context.Context, key string) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod) {
 	key = path.Join(s.prefix, key)
 
-	pemBytes, err := s.ssmStore.GetParam(ctx, key)
-	if err != nil {
-		return nil, "", nil, err
-	}
+	pemBytes := s.ssmStore.GetParam(ctx, key)
 
 	pemData := []byte(*pemBytes.Parameter.Value)
 
 	return auth.ScanECDSAPublicPEM(pemData)
 }
 
-func (s *SSMKeyStore) GetPrivatePEM(ctx context.Context, key string) (crypto.Signer, error) {
+func (s *SSMKeyStore) GetPrivatePEM(ctx context.Context, key string) crypto.Signer {
 	key = path.Join(s.prefix, key)
 
 	log.Debug().Msgf("Fetching private key from SSM at path: %s", key)
-	pemBytes, err := s.ssmStore.GetSecureParam(ctx, key)
-	if err != nil {
-		return nil, err
-	}
+	pemBytes := s.ssmStore.GetSecureParam(ctx, key)
 
 	pemData := []byte(*pemBytes.Parameter.Value)
 
 	return auth.ScanECDSAPrivatePEM(pemData)
 }
 
-func (s *SSMKeyStore) LoadKeyBundle(ctx context.Context) (*auth.KeyBundle, error) {
-	keys, err := s.LoadKeys(ctx)
+func (s *SSMKeyStore) LoadKeyBundle(ctx context.Context) *auth.KeyBundle {
+	keys := s.LoadKeys(ctx)
 
-	if err != nil {
-		return nil, err
-	}
 	if len(keys) == 0 {
-		return nil, errors.New("no keys loaded")
+		log.Fatal().Err(errors.New("no keys loaded")).Msg("No keys loaded in SSM")
 	}
 
 	store := jwkset.NewMemoryStorage()
@@ -179,11 +165,11 @@ func (s *SSMKeyStore) LoadKeyBundle(ctx context.Context) (*auth.KeyBundle, error
 		})
 
 		if err != nil {
-			return nil, err
+			log.Fatal().Err(err).Msg("Failed to create JWK from public key")
 		}
 
 		if err := store.KeyWrite(ctx, jwk); err != nil {
-			return nil, err
+			log.Fatal().Err(err).Msg("Failed to write JWK to store")
 		}
 
 		allKeys[key.KID] = key
@@ -193,39 +179,33 @@ func (s *SSMKeyStore) LoadKeyBundle(ctx context.Context) (*auth.KeyBundle, error
 		Store:     store,
 		ActiveKey: keys[0],
 		AllKeys:   allKeys,
-	}, nil
+	}
 }
 
-func (s *SSMKeyStore) CurrrentKey(ctx context.Context) (*auth.LoadedKey, error) {
-	keys, err := s.LoadKeys(ctx)
-	if err != nil {
-		return nil, err
-	}
+func (s *SSMKeyStore) CurrrentKey(ctx context.Context) *auth.LoadedKey {
+	keys := s.LoadKeys(ctx)
 	if len(keys) == 0 {
-		return nil, errors.New("no keys loaded")
+		log.Fatal().Err(errors.New("no keys loaded")).Msg("No keys loaded in SSM")
 	}
-	return keys[0], nil
+	return keys[0]
 }
 
-func (s *SSMKeyStore) LoadKeys(ctx context.Context) ([]*auth.LoadedKey, error) {
+func (s *SSMKeyStore) LoadKeys(ctx context.Context) []*auth.LoadedKey {
 
 	s.mu.RLock()
 	if s.cachedKeys != nil && time.Now().Before(s.cacheExpiresAt) {
 		keys := s.cachedKeys
 		s.mu.RUnlock()
-		return keys, nil
+		return keys
 	}
 	s.mu.RUnlock()
 
 	return s.RefreshKeys(ctx)
 }
 
-func (s *SSMKeyStore) RefreshKeys(ctx context.Context) ([]*auth.LoadedKey, error) {
+func (s *SSMKeyStore) RefreshKeys(ctx context.Context) []*auth.LoadedKey {
 
-	items, err := s.ssmStore.ListParams(ctx, s.prefix, aws.ParameterTypePublicAndPrivate)
-	if err != nil {
-		return nil, err
-	}
+	items := s.ssmStore.ListParams(ctx, s.prefix, aws.ParameterTypePublicAndPrivate)
 
 	pubObjMap := map[string]ssmtypes.Parameter{}
 	privateObjMap := map[string]ssmtypes.Parameter{}
@@ -235,10 +215,7 @@ func (s *SSMKeyStore) RefreshKeys(ctx context.Context) ([]*auth.LoadedKey, error
 
 	for _, item := range items {
 
-		keyFileInfo, err := auth.ParseKeyFilename(*item.Name)
-		if err != nil {
-			return nil, err
-		}
+		keyFileInfo := auth.ParseKeyFilename(*item.Name)
 
 		if keyFileInfo.Kind == "public" {
 			pubFiles = append(pubFiles, keyFileInfo)
@@ -250,7 +227,7 @@ func (s *SSMKeyStore) RefreshKeys(ctx context.Context) ([]*auth.LoadedKey, error
 	}
 
 	if len(pubFiles) == 0 {
-		return nil, fmt.Errorf("no public key files found in %s", s.ssmStore.Prefix())
+		log.Fatal().Err(errors.New("no public key files found")).Msgf("no public key files found in %s", s.ssmStore.Prefix())
 	}
 
 	var keys []*auth.LoadedKey
@@ -262,17 +239,14 @@ func (s *SSMKeyStore) RefreshKeys(ctx context.Context) ([]*auth.LoadedKey, error
 		privateKF, ok := privateFiles[publicKF.KID]
 
 		if !ok {
-			return nil, fmt.Errorf("no matching private key found for KID: %s", publicKF.KID)
+			log.Fatal().Err(errors.New("no matching private key found")).Msgf("no matching private key found for KID: %s", publicKF.KID)
 		}
 
 		kid := publicKF.KID
 
 		publicBytes := []byte(*item.Value)
 
-		pubKey, alg, method, err := auth.ScanECDSAPublicPEM(publicBytes)
-		if err != nil {
-			return nil, fmt.Errorf("failed loading %s: %w", publicKF.KID, err)
-		}
+		pubKey, alg, method := auth.ScanECDSAPublicPEM(publicBytes)
 
 		log.Debug().Msgf("Loaded public key with KID: %s, alg: %s, method: %s", kid, alg, method)
 
@@ -289,18 +263,14 @@ func (s *SSMKeyStore) RefreshKeys(ctx context.Context) ([]*auth.LoadedKey, error
 		privateItem := privateObjMap[privateKF.KID]
 		privateBytes := []byte(*privateItem.Value)
 
-		privKey, err := auth.ScanECDSAPrivatePEM(privateBytes)
-
-		if err != nil {
-			return nil, err
-		}
+		privKey := auth.ScanECDSAPrivatePEM(privateBytes)
 
 		entry.PrivateKey = privKey
 		keys = append(keys, &entry)
 	}
 
 	if len(keys) == 0 {
-		return nil, errors.New("no matching *.private.pem found for signing")
+		log.Fatal().Err(errors.New("no matching *.private.pem found for signing")).Msg("No keys found")
 	}
 
 	// Pick the newest key pair as the active signing key
@@ -313,5 +283,5 @@ func (s *SSMKeyStore) RefreshKeys(ctx context.Context) ([]*auth.LoadedKey, error
 	s.cacheExpiresAt = time.Now().Add(s.cacheTTL)
 	s.mu.Unlock()
 
-	return keys, nil
+	return keys
 }
