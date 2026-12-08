@@ -24,8 +24,8 @@ type (
 	// S3Bucket represents an S3 bucket with its name, display name, and region.
 	S3Bucket struct {
 		Name        string `yaml:"name" db:"name" json:"name"` // Shadows UUIDEntity.Name and omits it from JSON
-		DisplayName string `yaml:"displayName" db:"display_name" json:"displayName"`
-		Region      string `yaml:"region" db:"region" json:"region"`
+		DisplayName string `yaml:"displayName" db:"display_name" json:"displayName,omitempty"`
+		Region      string `yaml:"region" db:"region" json:"region,omitempty"`
 	}
 
 	S3DBBucket struct {
