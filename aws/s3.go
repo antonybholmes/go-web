@@ -20,16 +20,12 @@ import (
 )
 
 type (
-	S3Store struct {
-		client *s3.Client
-		bucket string
-	}
 
 	// S3Bucket represents an S3 bucket with its name, display name, and region.
 	S3Bucket struct {
-		Name        string `yaml:"name" db:"name" json:"-"` // Shadows UUIDEntity.Name and omits it from JSON
+		Name        string `yaml:"name" db:"name" json:"name"` // Shadows UUIDEntity.Name and omits it from JSON
 		DisplayName string `yaml:"displayName" db:"display_name" json:"displayName"`
-		Region      string `yaml:"region" db:"region" json:"-"`
+		Region      string `yaml:"region" db:"region" json:"region"`
 	}
 
 	S3DBBucket struct {
@@ -37,13 +33,18 @@ type (
 		S3Bucket
 		Name string `db:"name" json:"-"` // Shadows UUIDEntity.Name and omits it from JSON
 	}
+
+	S3Store struct {
+		client *s3.Client
+		bucket *S3Bucket
+	}
 )
 
 const (
 	ContentTypeHeader = "Content-Type"
 )
 
-func NewS3Store(client *s3.Client, bucket string) *S3Store {
+func NewS3Store(client *s3.Client, bucket *S3Bucket) *S3Store {
 	return &S3Store{
 		client: client,
 		bucket: bucket,
@@ -51,7 +52,7 @@ func NewS3Store(client *s3.Client, bucket string) *S3Store {
 }
 
 // Bucket returns the name of the S3 bucket associated with the store.
-func (s *S3Store) Bucket() string {
+func (s *S3Store) Bucket() *S3Bucket {
 	return s.bucket
 }
 
@@ -66,7 +67,7 @@ func (s *S3Store) Upload(ctx context.Context,
 	contentType := sysfiles.DetectContentType(key)
 
 	input := s3.PutObjectInput{
-		Bucket:      aws.String(s.bucket),
+		Bucket:      aws.String(s.bucket.Name),
 		Key:         aws.String(key),
 		Body:        body,
 		ContentType: aws.String(contentType),
@@ -135,10 +136,10 @@ func (s *S3Store) ZipAndUpload(ctx context.Context,
 func (s *S3Store) ObjectReader(ctx context.Context, key string) (io.ReadCloser, error) {
 	log.Debug().
 		Str("key", key).
-		Str("bucket", s.bucket).
+		Str("bucket", s.bucket.Name).
 		Msg("Reading S3 object")
 	input := s3.GetObjectInput{
-		Bucket: aws.String(s.bucket),
+		Bucket: aws.String(s.bucket.Name),
 		Key:    aws.String(key),
 	}
 
@@ -281,7 +282,7 @@ func (s *S3Store) writeFilesToZip(ctx context.Context, keys []string, writer io.
 
 func (s *S3Store) Delete(ctx context.Context, key string) error {
 	input := s3.DeleteObjectInput{
-		Bucket: aws.String(s.bucket),
+		Bucket: aws.String(s.bucket.Name),
 		Key:    aws.String(key),
 	}
 
@@ -297,7 +298,7 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 // List returns a list of S3 object keys with the specified prefix.
 func (s *S3Store) List(ctx context.Context, prefix string) ([]s3types.Object, error) {
 	input := s3.ListObjectsV2Input{
-		Bucket: aws.String(s.bucket),
+		Bucket: aws.String(s.bucket.Name),
 		Prefix: aws.String(prefix),
 	}
 
@@ -317,8 +318,8 @@ func (s *S3Store) List(ctx context.Context, prefix string) ([]s3types.Object, er
 
 func (s *S3Store) Copy(ctx context.Context, sourceKey, destinationKey string) error {
 	input := s3.CopyObjectInput{
-		Bucket:     aws.String(s.bucket),
-		CopySource: aws.String(path.Join(s.bucket, sourceKey)),
+		Bucket:     aws.String(s.bucket.Name),
+		CopySource: aws.String(path.Join(s.bucket.Name, sourceKey)),
 		Key:        aws.String(destinationKey),
 	}
 

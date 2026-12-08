@@ -2,6 +2,7 @@ package aws
 
 import (
 	"context"
+	"encoding/json"
 	"path"
 
 	"github.com/antonybholmes/go-sys/env"
@@ -45,6 +46,20 @@ func (s *SSMSettingsStore) GetSetting(ctx context.Context, key string, mode Para
 	}
 
 	return s.ssmStore.GetValue(ctx, path.Join(s.prefix, string(mode), key))
+}
+
+func (s *SSMSettingsStore) GetJsonSetting(ctx context.Context, key string, mode ParameterMode, v any) error {
+	setting, err := s.GetSetting(ctx, key, mode)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal([]byte(setting), v)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func (s *SSMSettingsStore) GetSecureSetting(ctx context.Context, key string) (string, error) {
