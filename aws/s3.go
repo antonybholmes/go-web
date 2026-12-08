@@ -9,6 +9,7 @@ import (
 	"path"
 	"strings"
 
+	sysdb "github.com/antonybholmes/go-sys/db"
 	sysfiles "github.com/antonybholmes/go-sys/files"
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-web"
@@ -22,6 +23,19 @@ type (
 	S3Store struct {
 		client *s3.Client
 		bucket string
+	}
+
+	// S3Bucket represents an S3 bucket with its name, display name, and region.
+	S3Bucket struct {
+		Name        string `yaml:"name" db:"name" json:"-"` // Shadows UUIDEntity.Name and omits it from JSON
+		DisplayName string `yaml:"displayName" db:"display_name" json:"displayName"`
+		Region      string `yaml:"region" db:"region" json:"-"`
+	}
+
+	S3DBBucket struct {
+		sysdb.UUIDEntity
+		S3Bucket
+		Name string `db:"name" json:"-"` // Shadows UUIDEntity.Name and omits it from JSON
 	}
 )
 
