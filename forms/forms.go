@@ -10,6 +10,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"github.com/gabriel-vasile/mimetype"
 	"github.com/gin-gonic/gin"
 )
 
@@ -215,19 +216,31 @@ func ValidMetadata(value string, maxBytes int) bool {
 	return len(value) <= maxBytes && utf8.ValidString(value) && !strings.ContainsRune(value, 0)
 }
 
-func DetectMIME(file io.ReadSeeker) (string, error) {
-	buffer := make([]byte, 512)
-	n, err := io.ReadFull(file, buffer)
-	// io.EOF (empty file) and io.ErrUnexpectedEOF (< 512 bytes) are valid here
-	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
-		return "", err
+func DetectMIME(file io.ReadSeeker) (*mimetype.MIME, error) {
+	mtype, err := mimetype.DetectReader(file)
+	if err != nil {
+		return nil, err
 	}
 
-	// Reset the file position back to byte 0
+	// Reset stream back to the beginning for downstream consumers
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		return "", err
+		return nil, err
 	}
 
-	// Slice buffer[:n] so trailing zero-bytes don't skew detection on small files
-	return http.DetectContentType(buffer[:n]), nil
+	return mtype, nil
+
+	// buffer := make([]byte, 512)
+	// n, err := io.ReadFull(file, buffer)
+	// // io.EOF (empty file) and io.ErrUnexpectedEOF (< 512 bytes) are valid here
+	// if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+	// 	return "", err
+	// }
+
+	// // Reset the file position back to byte 0
+	// if _, err := file.Seek(0, io.SeekStart); err != nil {
+	// 	return "", err
+	// }
+
+	// // Slice buffer[:n] so trailing zero-bytes don't skew detection on small files
+	// return http.DetectContentType(buffer[:n]), nil
 }
