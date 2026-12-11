@@ -124,15 +124,6 @@ func NewSQSConsumer(sender *SQSStore,
 	waitTimeSecs int,
 	maxReceiveCount int,
 ) (*SQSConsumer, error) {
-
-	// cfg, err := config.LoadDefaultConfig(context.Background())
-
-	// if err != nil {
-	// 	return nil, fmt.Errorf("unable to load AWS config: %w", err)
-	// }
-
-	// client := sqs.NewFromConfig(cfg)
-
 	pool, err := ants.NewPool(threads)
 
 	if err != nil {
@@ -206,7 +197,7 @@ func (c *SQSConsumer) Consume(ctx context.Context,
 					return
 				}
 
-				// Seems like have a message so pass off to the message processor
+				// Pass off to the message processor
 				err = processMessage(ctx, message)
 
 				if err != nil {
