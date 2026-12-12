@@ -200,7 +200,7 @@ func ErrorResp(c *gin.Context, status int, err error) {
 		Code:    status,
 		Message: err.Error(),
 	})
-	c.Abort()
+	//c.Abort()
 }
 
 // parses an "n" query param as an unsigned int returning
