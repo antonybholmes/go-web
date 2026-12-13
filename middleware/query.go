@@ -1,14 +1,26 @@
 package middleware
 
 import (
-	"net/url"
-	"strings"
+	"errors"
+	"fmt"
+	"regexp"
 
+	"github.com/antonybholmes/go-web"
 	"github.com/gin-gonic/gin"
 )
 
-// LowercaseQueryKeysMiddleware converts all query parameter keys to lowercase.
-func LowercaseQueryKeysMiddleware() gin.HandlerFunc {
+const (
+	maxKeyLength   = 64
+	maxValueLength = 512
+)
+
+var (
+	validKeyRegex   = regexp.MustCompile(`^[a-z0-9\_\-]+$`)
+	validValueRegex = regexp.MustCompile(`^[a-zA-Z0-9@\._\- ]+$`)
+)
+
+// SanitizeQueryKeysMiddleware validates query parameter keys and values.
+func SanitizeQueryMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		rawQuery := c.Request.URL.RawQuery
 		if rawQuery == "" {
@@ -16,16 +28,43 @@ func LowercaseQueryKeysMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		values := c.Request.URL.Query()
-		normalized := make(url.Values, len(values))
+		for k, values := range c.Request.URL.Query() {
+			if err := ValidateKey(k); err != nil {
+				web.BadReqResp(c, fmt.Errorf("invalid query parameter: %s: %w", k, err))
+				c.Abort()
+				return
+			}
 
-		for k, v := range values {
-			lowerKey := strings.ToLower(k)
-			// Append preserves multiple values if both ?tag=a and ?Tag=b were sent
-			normalized[lowerKey] = append(normalized[lowerKey], v...)
+			for _, v := range values {
+				if err := ValidateValue(v); err != nil {
+					web.BadReqResp(c, fmt.Errorf("invalid query value: %s: %w", v, err))
+					c.Abort()
+					return
+				}
+
+			}
 		}
 
-		c.Request.URL.RawQuery = normalized.Encode()
 		c.Next()
 	}
+}
+
+func ValidateKey(key string) error {
+	if len(key) == 0 || len(key) > maxKeyLength {
+		return errors.New("query parameter key length out of bounds")
+	}
+	if !validKeyRegex.MatchString(key) {
+		return errors.New("invalid query parameter key: must be lowercase alphanumeric")
+	}
+	return nil
+}
+
+func ValidateValue(value string) error {
+	if len(value) == 0 || len(value) > maxValueLength {
+		return errors.New("query parameter value length out of bounds")
+	}
+	if !validValueRegex.MatchString(value) {
+		return errors.New("invalid query parameter value: must be alphanumeric or one of @._- ")
+	}
+	return nil
 }
