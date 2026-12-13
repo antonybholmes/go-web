@@ -102,13 +102,11 @@ func (p *FormParser) SetAllowedContentType(contentType string) *FormParser {
 }
 
 func (p *FormParser) SetAllowedContentTypeJSON() *FormParser {
-	p.allowedContentTypes = collections.NewSet(ContentTypeJSON)
-	return p
+	return p.SetAllowedContentType(ContentTypeJSON)
 }
 
 func (p *FormParser) SetAllowedContentTypeExcel() *FormParser {
-	p.allowedContentTypes = collections.NewSet(ContentTypeExcel)
-	return p
+	return p.SetAllowedContentType(ContentTypeExcel)
 }
 
 func (p *FormParser) ensureParsed(c *gin.Context) (*multipart.Form, error) {
