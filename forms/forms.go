@@ -6,19 +6,24 @@ import (
 	"mime/multipart"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"unicode/utf8"
 
+	collections "github.com/antonybholmes/go-sys/collections"
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/gin-gonic/gin"
 )
 
 type (
+	ContentType string
+
 	FormParser struct {
-		parseErr error
-		maxBytes int64
-		once     sync.Once
+		parseErr            error
+		maxBytes            int64
+		allowedContentTypes collections.Set[string]
+		once                sync.Once
 	}
 
 	FormFile struct {
@@ -33,10 +38,39 @@ type (
 const (
 	MaxBytes       = 10 << 20 // 10 MB
 	bodyLimitedKey = "formparser.bodyLimited"
+
+	ContentTypeText  = "text/plain"
+	ContentTypeCSV   = "text/csv"
+	ContentTypeJSON  = "application/json"
+	ContentTypeExcel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+)
+
+var (
+	// unsafeChars is a regular expression that matches any character
+	// not allowed in filenames or content types. Everything that is
+	// not matched by this regex will be replaced
+	unsafeChars         = regexp.MustCompile(`[^a-zA-Z0-9._-]`)
+	underscoreRuns      = regexp.MustCompile(`_+`)
+	allowedContentTypes = collections.NewSet(
+		"image/jpeg",
+		"image/png",
+		"application/pdf",
+
+		// excel
+		ContentTypeExcel,
+		// text
+		ContentTypeText,
+		ContentTypeCSV,
+
+		ContentTypeJSON,
+	)
 )
 
 func NewFormParser() *FormParser {
-	return &FormParser{maxBytes: MaxBytes}
+	return &FormParser{maxBytes: MaxBytes,
+		//set some reasonable defaults
+		allowedContentTypes: allowedContentTypes,
+	}
 }
 
 func (p *FormParser) MaxBytes() int64 {
@@ -45,6 +79,35 @@ func (p *FormParser) MaxBytes() int64 {
 
 func (p *FormParser) SetMaxBody(maxBytes int64) *FormParser {
 	p.maxBytes = maxBytes
+	return p
+}
+
+func (p *FormParser) AllowedContentTypes() collections.Set[string] {
+	return p.allowedContentTypes
+}
+
+func (p *FormParser) SetDefaultAllowedContentTypes() *FormParser {
+	p.allowedContentTypes = allowedContentTypes
+	return p
+}
+
+func (p *FormParser) SetAllowedContentTypes(contentTypes ...string) *FormParser {
+	p.allowedContentTypes = collections.NewSet(contentTypes...)
+	return p
+}
+
+func (p *FormParser) SetAllowedContentType(contentType string) *FormParser {
+	p.allowedContentTypes = collections.NewSet(contentType)
+	return p
+}
+
+func (p *FormParser) SetAllowedContentTypeJSON() *FormParser {
+	p.allowedContentTypes = collections.NewSet(ContentTypeJSON)
+	return p
+}
+
+func (p *FormParser) SetAllowedContentTypeExcel() *FormParser {
+	p.allowedContentTypes = collections.NewSet(ContentTypeExcel)
 	return p
 }
 
@@ -84,13 +147,8 @@ func (p *FormParser) GetFormFileGroup(c *gin.Context, field string) ([]*FormFile
 	formFiles := make([]*FormFile, 0, len(files))
 
 	for _, file := range files {
-		contentType := file.Header.Get("Content-Type")
 
-		if contentType == "" {
-			contentType = "application/octet-stream"
-		}
-
-		if !ValidMetadata(file.Filename, 1024) || !ValidMetadata(contentType, 255) {
+		if !ValidMetadata(file.Filename, 1024) {
 			c.Request.MultipartForm.RemoveAll()
 			return nil, nil, errors.New("invalid file metadata")
 		}
@@ -102,9 +160,27 @@ func (p *FormParser) GetFormFileGroup(c *gin.Context, field string) ([]*FormFile
 			return nil, nil, err
 		}
 
+		mime, err := DetectMIME(openedFile)
+
+		if err != nil {
+			c.Request.MultipartForm.RemoveAll()
+			return nil, nil, err
+		}
+
+		contentType := mime.String()
+
+		if !p.allowedContentTypes.Has(contentType) {
+			c.Request.MultipartForm.RemoveAll()
+			return nil, nil, errors.New("file type not allowed: " + contentType)
+		}
+
+		filename := SanitizeFilename(file.Filename)
+		// Replace the file extension with the detected one
+		filename = strings.TrimSuffix(filename, filepath.Ext(filename)) + mime.Extension()
+
 		formFiles = append(formFiles, &FormFile{
 			Content:     openedFile,
-			Filename:    filepath.Base(file.Filename),
+			Filename:    filename,
 			ContentType: contentType,
 			Size:        file.Size,
 		})
@@ -147,13 +223,7 @@ func (p *FormParser) GetFormFile(c *gin.Context, field string) (*FormFile, error
 	// 	}()
 	// }
 
-	contentType := file.Header.Get("Content-Type")
-
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-
-	if !ValidMetadata(file.Filename, 1024) || !ValidMetadata(contentType, 255) {
+	if !ValidMetadata(file.Filename, 1024) {
 		return nil, errors.New("invalid file metadata")
 	}
 
@@ -171,9 +241,30 @@ func (p *FormParser) GetFormFile(c *gin.Context, field string) (*FormFile, error
 		return nil, err
 	}
 
+	// detect MIME type for the opened file
+	mime, err := DetectMIME(content)
+
+	if err != nil {
+		_ = cleanup()
+		return nil, err
+	}
+
+	contentType := mime.String()
+
+	if !p.allowedContentTypes.Has(contentType) {
+		c.Request.MultipartForm.RemoveAll()
+		return nil, errors.New("file type not allowed: " + contentType)
+	}
+
+	// Sanitize the original filename to prevent directory traversal and unsafe characters
+	filename := SanitizeFilename(file.Filename)
+
+	// to ignore what users send, replace extension with the detected one
+	filename = strings.TrimSuffix(filename, filepath.Ext(filename)) + mime.Extension()
+
 	return &FormFile{
 		Content:     content,
-		Filename:    filepath.Base(file.Filename),
+		Filename:    filename,
 		ContentType: contentType,
 		Size:        file.Size,
 		Close:       cleanup,
@@ -212,7 +303,9 @@ func (p *FormParser) GetFormFileMap(c *gin.Context, fields ...string) (map[strin
 	return fileMap, nil
 }
 
+// ValidMetadata checks if a metadata value is valid based on UTF-8 encoding, absence of null bytes, and size limit.
 func ValidMetadata(value string, maxBytes int) bool {
+	// Check if the metadata value is valid UTF-8, does not contain null bytes, and is within the allowed size limit
 	return len(value) <= maxBytes && utf8.ValidString(value) && !strings.ContainsRune(value, 0)
 }
 
@@ -243,4 +336,26 @@ func DetectMIME(file io.ReadSeeker) (*mimetype.MIME, error) {
 
 	// // Slice buffer[:n] so trailing zero-bytes don't skew detection on small files
 	// return http.DetectContentType(buffer[:n]), nil
+}
+
+func SanitizeFilename(name string) string {
+	// 1. Strip any directory path (prevents "../" traversal)
+	base := filepath.Base(name)
+
+	base = strings.ToLower(base)
+
+	// 2. Replace unsafe characters with underscores
+	clean := unsafeChars.ReplaceAllString(base, "_")
+
+	// 3. Avoid hidden files or empty names
+	clean = strings.TrimLeft(clean, ".")
+
+	// 4. Collapse consecutive underscores into a single underscore
+	clean = underscoreRuns.ReplaceAllString(clean, "_")
+
+	if clean == "" {
+		return "unnamed_file"
+	}
+
+	return clean
 }
