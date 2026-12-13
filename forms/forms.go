@@ -3,6 +3,7 @@ package forms
 import (
 	"errors"
 	"io"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"path/filepath"
@@ -367,4 +368,20 @@ func SanitizeFilename(name string) (string, error) {
 	}
 
 	return base, nil
+}
+
+func ContentTypeFromFilename(filename string) string {
+
+	// 1. Extract the extension (must include the leading dot)
+	ext := filepath.Ext(filename) // returns ".pdf"
+
+	// 2. Look up the MIME type
+	mimeType := mime.TypeByExtension(ext)
+
+	// Handle unknown extensions
+	if mimeType == "" {
+		mimeType = "application/octet-stream"
+	}
+
+	return mimeType
 }
