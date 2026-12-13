@@ -19,8 +19,8 @@ var (
 	validValueRegex = regexp.MustCompile(`^[a-zA-Z0-9@\._\- ]+$`)
 )
 
-// SanitizeQueryKeysMiddleware validates query parameter keys and values.
-func SanitizeQueryMiddleware() gin.HandlerFunc {
+// ValidateQueryMiddleware validates query parameter keys and values.
+func ValidateQueryMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		rawQuery := c.Request.URL.RawQuery
 		if rawQuery == "" {
