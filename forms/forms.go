@@ -172,7 +172,12 @@ func (p *FormParser) GetFormFileGroup(c *gin.Context, field string) ([]*FormFile
 			return nil, nil, errors.New("file type not allowed: " + contentType)
 		}
 
-		filename := SanitizeFilename(file.Filename)
+		filename, err := SanitizeFilename(file.Filename)
+		if err != nil {
+			c.Request.MultipartForm.RemoveAll()
+			return nil, nil, err
+		}
+
 		// Replace the file extension with the detected one
 		filename = strings.TrimSuffix(filename, filepath.Ext(filename)) + mime.Extension()
 
@@ -255,7 +260,10 @@ func (p *FormParser) GetFormFile(c *gin.Context, field string) (*FormFile, error
 	}
 
 	// Sanitize the original filename to prevent directory traversal and unsafe characters
-	filename := SanitizeFilename(file.Filename)
+	filename, err := SanitizeFilename(file.Filename)
+	if err != nil {
+		return nil, err
+	}
 
 	// to ignore what users send, replace extension with the detected one
 	filename = strings.TrimSuffix(filename, filepath.Ext(filename)) + mime.Extension()
@@ -336,7 +344,7 @@ func DetectMIME(file io.ReadSeeker) (*mimetype.MIME, error) {
 	// return http.DetectContentType(buffer[:n]), nil
 }
 
-func SanitizeFilename(name string) string {
+func SanitizeFilename(name string) (string, error) {
 	// 1. Strip any directory path (prevents "../" traversal)
 	base := filepath.Base(name)
 
@@ -352,8 +360,8 @@ func SanitizeFilename(name string) string {
 	clean = underscoreRuns.ReplaceAllString(clean, "_")
 
 	if clean == "" {
-		return "unnamed_file"
+		return "", errors.New("invalid filename")
 	}
 
-	return clean
+	return clean, nil
 }
