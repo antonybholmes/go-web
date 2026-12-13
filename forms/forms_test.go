@@ -16,8 +16,8 @@ func TestSanitizeFilename(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := SanitizeFilename(tt.in); got != tt.want {
-				t.Fatalf("SanitizeFilename(%q) = %q, want %q", tt.in, got, tt.want)
+			if got, err := SanitizeFilename(tt.in); err != nil || got != tt.want {
+				t.Fatalf("SanitizeFilename(%q) = %q, want %q, err: %v", tt.in, got, tt.want, err)
 			}
 		})
 	}

@@ -344,24 +344,27 @@ func DetectMIME(file io.ReadSeeker) (*mimetype.MIME, error) {
 	// return http.DetectContentType(buffer[:n]), nil
 }
 
+// Cleans up a filename by removing unsafe characters,
+// collapsing underscores, and ensuring it is not empty or hidden.
 func SanitizeFilename(name string) (string, error) {
 	// 1. Strip any directory path (prevents "../" traversal)
 	base := filepath.Base(name)
 
-	base = strings.ToLower(base)
-
-	// 2. Replace unsafe characters with underscores
-	clean := unsafeChars.ReplaceAllString(base, "_")
+	// 2. Convert to lowercase and trim surrounding whitespace
+	base = strings.ToLower(strings.TrimSpace(base))
 
 	// 3. Avoid hidden files or empty names
-	clean = strings.TrimLeft(clean, ".")
+	base = strings.TrimLeft(base, ".")
 
-	// 4. Collapse consecutive underscores into a single underscore
-	clean = underscoreRuns.ReplaceAllString(clean, "_")
+	// 4. Replace unsafe characters with underscores
+	base = unsafeChars.ReplaceAllString(base, "_")
 
-	if clean == "" {
+	// 5. Collapse consecutive underscores into a single underscore
+	base = underscoreRuns.ReplaceAllString(base, "_")
+
+	if base == "" {
 		return "", errors.New("invalid filename")
 	}
 
-	return clean, nil
+	return base, nil
 }
