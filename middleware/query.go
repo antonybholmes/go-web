@@ -15,7 +15,10 @@ const (
 )
 
 var (
-	validKeyRegex   = regexp.MustCompile(`^[a-z0-9\_\-]+$`)
+	// keys must be lowercase alphanumeric with underscores or hyphens
+	validKeyRegex = regexp.MustCompile(`^[a-z0-9\_\-]+$`)
+
+	// values can contain alphanumeric characters, @, ., _, -, and spaces
 	validValueRegex = regexp.MustCompile(`^[a-zA-Z0-9@\._\- ]+$`)
 )
 
