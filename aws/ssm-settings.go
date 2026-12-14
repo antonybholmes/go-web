@@ -41,6 +41,8 @@ func (s *SSMSettingsStore) SetPrefix(prefix string) {
 	s.prefix = FormatPrefix(prefix)
 }
 
+// GetSetting retrieves a setting from SSM, using the provided mode to select
+// a /dev or /prod prefix, or no mode prefix for ParameterModeNone.
 func (s *SSMSettingsStore) GetSetting(ctx context.Context, key string, mode ParameterMode) string {
 	if mode == ParameterModeNone {
 		return s.ssmStore.GetValue(ctx, path.Join(s.prefix, key))
@@ -71,7 +73,7 @@ func (s *SSMSettingsStore) getSecureSetting(ctx context.Context, key string, mod
 	return s.ssmStore.GetSecureValue(ctx, path.Join(s.prefix, string(mode), key))
 }
 
-// Auto decides if in prod or dev based on env and retrieves the
+// GetSecureAutoSetting decides if in prod or dev based on env and retrieves the
 // relevant secure setting from SSM with a /dev or /prod prefix based on the environment
 func (s *SSMSettingsStore) GetSecureAutoSetting(ctx context.Context, key string) string {
 
@@ -88,7 +90,8 @@ func (s *SSMSettingsStore) GetSecureAutoSetting(ctx context.Context, key string)
 	return s.getSecureSetting(ctx, key, mode)
 }
 
-// Auto decides if in prod or dev based on the mode provided
+// GetAutoSetting decides if in prod or dev based on the environment and retrieves
+// the relevant setting from SSM with a /dev or /prod prefix based on the environment
 func (s *SSMSettingsStore) GetAutoSetting(ctx context.Context, key string) string {
 
 	var mode ParameterMode
