@@ -316,6 +316,8 @@ func ValidMetadata(value string, maxBytes int) bool {
 	return len(value) <= maxBytes && utf8.ValidString(value) && !strings.ContainsRune(value, 0)
 }
 
+// DetectMIME detects the MIME type of the given file by reading its content.
+// It returns the detected MIME type and any error encountered during detection.
 func DetectMIME(file io.ReadSeeker) (*mimetype.MIME, error) {
 	mtype, err := mimetype.DetectReader(file)
 	if err != nil {
@@ -328,21 +330,6 @@ func DetectMIME(file io.ReadSeeker) (*mimetype.MIME, error) {
 	}
 
 	return mtype, nil
-
-	// buffer := make([]byte, 512)
-	// n, err := io.ReadFull(file, buffer)
-	// // io.EOF (empty file) and io.ErrUnexpectedEOF (< 512 bytes) are valid here
-	// if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
-	// 	return "", err
-	// }
-
-	// // Reset the file position back to byte 0
-	// if _, err := file.Seek(0, io.SeekStart); err != nil {
-	// 	return "", err
-	// }
-
-	// // Slice buffer[:n] so trailing zero-bytes don't skew detection on small files
-	// return http.DetectContentType(buffer[:n]), nil
 }
 
 // Cleans up a filename by removing unsafe characters,
