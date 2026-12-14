@@ -42,6 +42,7 @@ const (
 
 	ContentTypeText  = "text/plain"
 	ContentTypeCSV   = "text/csv"
+	ContentTypeTSV   = "text/tab-separated-values"
 	ContentTypeJSON  = "application/json"
 	ContentTypeExcel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 )
@@ -62,6 +63,7 @@ var (
 		// text
 		ContentTypeText,
 		ContentTypeCSV,
+		ContentTypeTSV,
 
 		ContentTypeJSON,
 	)
