@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -85,9 +84,6 @@ var (
 	ErrInvalidBody      = fmt.Errorf("invalid body")
 	ErrInvalidUsername  = fmt.Errorf("invalid username")
 	ErrPasswordMismatch = fmt.Errorf("passwords do not match")
-
-	// For validating alphanumeric params, allow dash for uuids
-	IsParamRegex = regexp.MustCompile(`^[a-zA-Z0-9\- ]+$`)
 )
 
 func (s SignedURL) IsExpired() bool {
@@ -341,114 +337,4 @@ func MakeOkResp(c *gin.Context, message string) {
 
 func MakeSuccessResp(c *gin.Context, message string, success bool) {
 	MakeDataResp(c, message, &SuccessResp{Success: success})
-}
-
-// ValidParam checks if the given parameter is valid according to IsParamRegex.
-// It trims whitespace but does not change the case of the parameter.
-func ValidParam(v string) (string, error) {
-	v = strings.TrimSpace(v)
-
-	if !IsParamRegex.MatchString(v) {
-		return "", fmt.Errorf("invalid parameter: %s", v)
-	}
-
-	return v, nil
-}
-
-// Enforces formatting rules on the parameter: trims whitespace,
-// removes internal spaces, and converts to lowercase.
-func FormatParam(v string) (string, error) {
-	v = strings.ToLower(strings.ReplaceAll(v, " ", ""))
-
-	return ValidParam(v)
-}
-
-// Param names that are to be normalized to lowercase and trimmed of whitespace to ensure consistency.
-// e.g. "GRCh38" and "grch38" will both be treated as "grch38", and " grch38 " will also be treated as "grch38".
-func FormatQuery(c *gin.Context, key string) (string, error) {
-	return FormatParam(c.Query(key))
-}
-
-func SplitFormatParam(v string) ([]string, error) {
-	v = strings.TrimSpace(v)
-
-	if v == "" {
-		return []string{}, nil
-	}
-
-	parts := strings.Split(v, ",")
-	formatted := make([]string, len(parts))
-	for i, part := range parts {
-		fp, err := FormatParam(part)
-		if err != nil {
-			return nil, err
-		}
-		formatted[i] = fp
-	}
-	return formatted, nil
-}
-
-// Returns values of comma-separated parameters after formatting each one.
-func SplitFormatQuery(c *gin.Context, key string) ([]string, error) {
-	return SplitFormatParam(c.Query(key))
-}
-
-func IntParam(v string) (int, error) {
-	v = strings.TrimSpace(v)
-
-	if v == "" {
-		return 0, fmt.Errorf("parameter is empty")
-	}
-
-	num, err := strconv.Atoi(v)
-
-	if err != nil {
-		return 0, fmt.Errorf("invalid number: %s", v)
-	}
-
-	return num, nil
-}
-
-func IntQuery(c *gin.Context, key string) (int, error) {
-	return IntParam(c.Query(key))
-}
-
-func FloatQuery(c *gin.Context, key string) (float64, error) {
-	param := strings.TrimSpace(c.Query(key))
-
-	if param == "" {
-		return 0, fmt.Errorf("parameter is empty")
-	}
-
-	num, err := strconv.ParseFloat(param, 64)
-	if err != nil {
-		return 0, fmt.Errorf("invalid number: %s", param)
-	}
-
-	return num, nil
-}
-
-func BoolQuery(c *gin.Context, key string) bool {
-	param := strings.ToLower(strings.TrimSpace(c.Query(key)))
-
-	return param == "t" || param == "true" || param == "1"
-}
-
-func SplitIntQuery(c *gin.Context, key string) ([]int, error) {
-	param := strings.TrimSpace(c.Query(key))
-
-	if param == "" {
-		return []int{}, nil
-	}
-
-	parts := strings.Split(param, ",")
-	ints := make([]int, len(parts))
-	for i, part := range parts {
-		num, err := IntParam(part)
-		if err != nil {
-			return nil, err
-		}
-		ints[i] = num
-	}
-	return ints, nil
 }

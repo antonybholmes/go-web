@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/antonybholmes/go-sys/collections"
-	"github.com/antonybholmes/go-web"
+	webquery "github.com/antonybholmes/go-web/query"
 )
 
 const (
@@ -51,9 +51,8 @@ func MakePermissionsSql(query string, isAdmin bool, permissions []string, namedA
 	inPlaceholders := make([]string, len(permissions))
 
 	for i, perm := range permissions {
-		perm, err := web.FormatParam(perm)
-		if err != nil {
-			return "", fmt.Errorf("invalid permission: %s", perm)
+		if perm, err := webquery.ValidateValue(perm); err != nil {
+			return "", fmt.Errorf("invalid permission: %s: %w", perm, err)
 		}
 
 		ph := fmt.Sprintf("perm%d", i+1)
