@@ -12,8 +12,8 @@ import (
 )
 
 type (
-	UpdateItemRequest struct {
-		IDs []uuid.UUID `json:"id" binding:"required"`
+	UUIDSRequest struct {
+		IDs []uuid.UUID `json:"ids" binding:"required"`
 	}
 )
 
@@ -84,6 +84,7 @@ func ValidateUUID(value string) (uuid.UUID, error) {
 	if len(value) == 0 || len(value) > maxValueLength {
 		return uuid.Nil(), errors.New("ValidateUUID query parameter value length out of bounds")
 	}
+
 	id, err := uuid.Parse(value)
 	if err != nil {
 		return uuid.Nil(), fmt.Errorf("invalid UUID: %s", value)
@@ -213,7 +214,7 @@ func UUIDParam(c *gin.Context, key string) (uuid.UUID, error) {
 // Returns the list of UUIDs from the JSON request body. Ids
 // must be in the "ids" field of the JSON request body.
 func UUIDListFromBody(c *gin.Context) ([]uuid.UUID, error) {
-	var req UpdateItemRequest
+	var req UUIDSRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		return nil, err
 	}
