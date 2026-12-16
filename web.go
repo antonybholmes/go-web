@@ -21,7 +21,7 @@ type (
 		// the url that should form the email link in any emails that are sent
 		//Url string `json:"url"`
 		// The url the callback url should redirect to once it completes
-		RedirectUrl string `json:"redirectUrl"`
+		RedirectUrl string `json:"redirectUrl" binding:"omitempty,http_url,max=2048"`
 	}
 
 	ConnectionError struct {
