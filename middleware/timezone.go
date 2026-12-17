@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/antonybholmes/go-web"
 	"github.com/gin-gonic/gin"
 )
 
@@ -18,10 +19,18 @@ func TimezoneMiddleware() gin.HandlerFunc {
 
 		// Default to UTC if header is missing or invalid
 		loc := time.UTC
+
 		if tzHeader != "" {
-			if parsedLoc, err := time.LoadLocation(tzHeader); err == nil {
-				loc = parsedLoc
+			parsedLoc, err := time.LoadLocation(tzHeader)
+
+			// If heading present, throw error if invalid timezone
+			if err != nil {
+				web.BadReqResp(c, errors.New("Invalid timezone"))
+				c.Abort()
+				return
 			}
+
+			loc = parsedLoc
 		}
 
 		// Store *time.Location in Gin context
@@ -30,6 +39,8 @@ func TimezoneMiddleware() gin.HandlerFunc {
 	}
 }
 
+// GetTimezone retrieves the timezone from the Gin context.
+// Returns an error if the timezone is not found or invalid.
 func GetTimezone(c *gin.Context) (*time.Location, error) {
 	tz, exists := c.Get(TimezoneContextKey)
 

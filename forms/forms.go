@@ -22,8 +22,8 @@ type (
 
 	FormParser struct {
 		parseErr            error
-		maxBytes            int64
 		allowedContentTypes collections.Set[string]
+		maxBytes            int64
 		once                sync.Once
 	}
 
