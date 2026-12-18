@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+	"uuid"
 
 	collections "github.com/antonybholmes/go-sys/collections"
 	"github.com/gabriel-vasile/mimetype"
@@ -37,7 +38,7 @@ type (
 )
 
 const (
-	MaxBytes       = 10 << 20 // 10 MB
+	MaxBytes       = 10 << 20 // Default to upload limit of 10 MB
 	bodyLimitedKey = "formparser.bodyLimited"
 
 	ContentTypeText     = "text/plain"
@@ -201,6 +202,8 @@ func (p *FormParser) GetFormFileGroup(c *gin.Context, field string) ([]*FormFile
 				_ = ff.Content.Close()
 			}
 		}
+
+		_ = uuid.Nil
 		_ = c.Request.MultipartForm.RemoveAll()
 	}
 
