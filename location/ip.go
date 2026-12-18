@@ -1,4 +1,4 @@
-package web
+package location
 
 import (
 	"fmt"

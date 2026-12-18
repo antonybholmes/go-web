@@ -1,4 +1,4 @@
-package web
+package location
 
 import (
 	"fmt"
@@ -14,18 +14,18 @@ type (
 	}
 
 	Location struct {
-		Timezone *Timezone `json:"timezone"`
-		Country  string    `json:"country"`
+		Timezone *Timezone `json:"timezone,omitempty"`
+		Country  string    `json:"country,omitempty"`
 		//ISOCode   string    `json:"iso_code"`
-		Region    string  `json:"region"`
-		City      string  `json:"city"`
-		Latitude  float64 `json:"latitude"`
-		Longitude float64 `json:"longitude"`
+		Region    string  `json:"region,omitempty"`
+		City      string  `json:"city,omitempty"`
+		Latitude  float64 `json:"latitude,omitempty"`
+		Longitude float64 `json:"longitude,omitempty"`
 	}
 )
 
 // NewTimezone creates a new Timezone instance from a time.Location.
-func NewTimezoneFromString(name string) (*Timezone, error) {
+func ParseTimezone(name string) (*Timezone, error) {
 	loc, err := time.LoadLocation(name)
 	if err != nil {
 		return nil, err

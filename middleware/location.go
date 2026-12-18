@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/antonybholmes/go-sys/log"
-	"github.com/antonybholmes/go-web"
+	webloc "github.com/antonybholmes/go-web/location"
 	"github.com/gin-gonic/gin"
 	"github.com/oschwald/geoip2-golang/v2"
 )
@@ -37,8 +37,8 @@ func LocationMiddleware(mmdb string) gin.HandlerFunc {
 	}
 }
 
-func FindLocation(c *gin.Context, mmdb string) (*web.Location, error) {
-	location := &web.Location{Timezone: web.NoTimezone()}
+func FindLocation(c *gin.Context, mmdb string) (*webloc.Location, error) {
+	location := &webloc.Location{Timezone: webloc.NoTimezone()}
 
 	// first use timezone header
 	tzHeader := c.GetHeader(TimezoneHeader)
@@ -48,7 +48,7 @@ func FindLocation(c *gin.Context, mmdb string) (*web.Location, error) {
 
 		// If heading present, throw error if invalid timezone
 		if err == nil {
-			location.Timezone = web.NewTimezone(tz)
+			location.Timezone = webloc.NewTimezone(tz)
 		}
 	}
 
@@ -61,7 +61,7 @@ func FindLocation(c *gin.Context, mmdb string) (*web.Location, error) {
 
 	defer db.Close()
 
-	ip, err := web.GetRealClientIP(c)
+	ip, err := webloc.GetRealClientIP(c)
 	if err != nil {
 		return location, fmt.Errorf("invalid IP address: %v", err)
 	}
@@ -82,7 +82,7 @@ func FindLocation(c *gin.Context, mmdb string) (*web.Location, error) {
 	location.Region = record.Subdivisions[0].ISOCode //.Names.English
 	location.City = record.City.Names.English
 
-	tz, err := web.NewTimezoneFromString(record.Location.TimeZone)
+	tz, err := webloc.ParseTimezone(record.Location.TimeZone)
 
 	// If heading present, throw error if invalid timezone
 	if err != nil {
@@ -100,14 +100,14 @@ func FindLocation(c *gin.Context, mmdb string) (*web.Location, error) {
 	return location, nil
 }
 
-func GetLocation(c *gin.Context) (*web.Location, error) {
+func GetLocation(c *gin.Context) (*webloc.Location, error) {
 	loc, exists := c.Get(LocationContextKey)
 
 	if !exists {
 		return nil, errors.New("location not found in context")
 	}
 
-	if location, ok := loc.(*web.Location); ok {
+	if location, ok := loc.(*webloc.Location); ok {
 		return location, nil
 	}
 

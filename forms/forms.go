@@ -40,11 +40,12 @@ const (
 	MaxBytes       = 10 << 20 // 10 MB
 	bodyLimitedKey = "formparser.bodyLimited"
 
-	ContentTypeText  = "text/plain"
-	ContentTypeCSV   = "text/csv"
-	ContentTypeTSV   = "text/tab-separated-values"
-	ContentTypeJSON  = "application/json"
-	ContentTypeExcel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	ContentTypeText     = "text/plain"
+	ContentTypeTextUTF8 = "text/plain; charset=utf-8"
+	ContentTypeCSV      = "text/csv"
+	ContentTypeTSV      = "text/tab-separated-values"
+	ContentTypeJSON     = "application/json"
+	ContentTypeExcel    = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 )
 
 var (
@@ -62,6 +63,7 @@ var (
 		ContentTypeExcel,
 		// text
 		ContentTypeText,
+		ContentTypeTextUTF8,
 		ContentTypeCSV,
 		ContentTypeTSV,
 
