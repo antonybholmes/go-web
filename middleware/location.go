@@ -2,7 +2,7 @@ package middleware
 
 import (
 	"errors"
-	"net/netip"
+	"fmt"
 	"time"
 
 	"github.com/antonybholmes/go-sys/log"
@@ -61,10 +61,12 @@ func FindLocation(c *gin.Context, mmdb string) (*web.Location, error) {
 
 	defer db.Close()
 
-	ip, err := netip.ParseAddr(c.ClientIP())
+	ip, err := web.GetRealClientIP(c)
 	if err != nil {
-		return location, errors.New("invalid IP address")
+		return location, fmt.Errorf("invalid IP address: %v", err)
 	}
+
+	log.Debug().Msgf("client IP: %v", ip)
 
 	record, err := db.City(ip)
 	if err != nil {
@@ -75,8 +77,8 @@ func FindLocation(c *gin.Context, mmdb string) (*web.Location, error) {
 		return location, errors.New("no data found for this IP")
 	}
 
-	location.Country = record.Country.Names.English
-	location.ISOCode = record.Country.ISOCode
+	//location.Country = record.Country.Names.English
+	location.Country = record.Country.ISOCode
 	location.Region = record.Subdivisions[0].ISOCode //.Names.English
 	location.City = record.City.Names.English
 
@@ -89,10 +91,11 @@ func FindLocation(c *gin.Context, mmdb string) (*web.Location, error) {
 
 	location.Timezone = tz
 
-	if record.Location.HasCoordinates() {
-		location.Latitude = *record.Location.Latitude
-		location.Longitude = *record.Location.Longitude
-	}
+	// For the moment we don't need coordinates
+	// if record.Location.HasCoordinates() {
+	// 	location.Latitude = *record.Location.Latitude
+	// 	location.Longitude = *record.Location.Longitude
+	// }
 
 	return location, nil
 }
