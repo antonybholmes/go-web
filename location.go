@@ -1,0 +1,107 @@
+package web
+
+import (
+	"database/sql/driver"
+	"fmt"
+	"time"
+)
+
+type (
+	Timezone struct {
+		*time.Location
+	}
+
+	Location struct {
+		Timezone  *Timezone `json:"timezone"`
+		Country   string    `json:"country"`
+		ISOCode   string    `json:"iso_code"`
+		Region    string    `json:"region"`
+		City      string    `json:"city"`
+		Latitude  float64   `json:"latitude"`
+		Longitude float64   `json:"longitude"`
+	}
+)
+
+func NewTimezoneFromString(name string) (*Timezone, error) {
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return nil, err
+	}
+	return &Timezone{Location: loc}, nil
+}
+
+func UTCTimezone() *Timezone {
+	return NewTimezone(time.UTC)
+}
+
+func NoTimezone() *Timezone {
+	return NewTimezone(nil)
+}
+
+func NewTimezone(loc *time.Location) *Timezone {
+	return &Timezone{Location: loc}
+}
+
+func (tz *Timezone) Copy() *Timezone {
+	if tz == nil {
+		return nil
+	}
+	c := *tz
+	return &c
+}
+
+func (tz *Timezone) String() string {
+	if tz.Location == nil {
+		return ""
+	}
+	return tz.Location.String()
+}
+
+func (tz Timezone) MarshalText() ([]byte, error) {
+	if tz.Location == nil {
+		return []byte(""), nil
+	}
+	return []byte(tz.Location.String()), nil
+}
+
+func (tz *Timezone) UnmarshalText(text []byte) error {
+	loc, err := time.LoadLocation(string(text))
+	if err != nil {
+		return err
+	}
+	tz.Location = loc
+	return nil
+}
+
+func (tz Timezone) Value() (driver.Value, error) {
+	if tz.Location == nil {
+		return "", nil
+	}
+	return tz.Location.String(), nil
+}
+
+func (tz *Timezone) Scan(value any) error {
+	if value == nil {
+		tz.Location = time.UTC
+		return nil
+	}
+	s, ok := value.(string)
+	if !ok {
+		return fmt.Errorf("expected string for Timezone, got %T", value)
+	}
+	loc, err := time.LoadLocation(s)
+	if err != nil {
+		return err
+	}
+	tz.Location = loc
+	return nil
+}
+
+func (l *Location) Copy() *Location {
+	if l == nil {
+		return nil
+	}
+	c := *l
+	c.Timezone = l.Timezone.Copy()
+	return &c
+}
