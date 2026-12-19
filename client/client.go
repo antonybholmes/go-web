@@ -1,7 +1,6 @@
 package client
 
 import (
-	"fmt"
 	"net/netip"
 
 	sysdb "github.com/antonybholmes/go-sys/db"
@@ -13,21 +12,25 @@ type (
 		sysdb.UUIDEntity
 		Location
 		ClientIP  netip.Addr `json:"ip,omitempty"`
-		UserAgent string     `json:"user_agent,omitempty"`
+		UserAgent string     `json:"agent,omitempty"`
 	}
 )
 
 func NewClientInfo(c *gin.Context) (*ClientInfo, error) {
-	ip, err := GetRealClientIP(c)
-	if err != nil {
-		return nil, fmt.Errorf("invalid IP address: %v", err)
+	client := &ClientInfo{
+		Timezone:  NoTimezone(),
+		ClientIP:  netip.IPv4Unspecified(),
+		UserAgent: c.Request.UserAgent(),
 	}
 
-	return &ClientInfo{
-		Timezone:  NoTimezone(),
-		ClientIP:  ip,
-		UserAgent: c.Request.UserAgent(),
-	}, nil
+	ip, err := GetRealClientIP(c)
+	if err != nil {
+		return client, err
+	}
+
+	client.ClientIP = ip
+
+	return client, nil
 }
 
 func (ci *ClientInfo) Copy() *ClientInfo {

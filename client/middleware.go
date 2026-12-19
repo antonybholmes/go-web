@@ -2,7 +2,6 @@ package client
 
 import (
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/antonybholmes/go-sys/log"
@@ -39,8 +38,9 @@ func ClientInfoMiddleware(mmdb string) gin.HandlerFunc {
 
 func parseClientInfo(c *gin.Context, mmdb string) (*ClientInfo, error) {
 	clientInfo, err := NewClientInfo(c)
+
 	if err != nil {
-		return clientInfo, fmt.Errorf("failed to get client info: %v", err)
+		return clientInfo, err
 	}
 
 	// first use timezone header
