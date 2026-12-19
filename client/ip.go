@@ -1,4 +1,4 @@
-package location
+package client
 
 import (
 	"fmt"
@@ -29,7 +29,7 @@ func GetRealClientIP(c *gin.Context) (netip.Addr, error) {
 	addr, err := netip.ParseAddr(ipStr)
 
 	if err != nil {
-		return netip.Addr{}, fmt.Errorf("invalid IP address: %v", err)
+		return netip.IPv4Unspecified(), fmt.Errorf("invalid IP address: %v", err)
 	}
 
 	log.Debug().Msgf("parsed client IP: %v, is loopback: %v, is private: %v", addr, addr.IsLoopback(), addr.IsPrivate())
@@ -40,7 +40,7 @@ func GetRealClientIP(c *gin.Context) (netip.Addr, error) {
 		if debugIP := c.GetHeader(DebugIPHeader); debugIP != "" {
 			addr, err := netip.ParseAddr(debugIP)
 			if err != nil {
-				return netip.Addr{}, fmt.Errorf("invalid debug IP address: %v", err)
+				return netip.IPv4Unspecified(), fmt.Errorf("invalid debug IP address: %v", err)
 			}
 			return addr, nil
 		}

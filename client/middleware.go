@@ -1,4 +1,4 @@
-package middleware
+package client
 
 import (
 	"errors"
@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/antonybholmes/go-sys/log"
-	webloc "github.com/antonybholmes/go-web/location"
+
 	"github.com/gin-gonic/gin"
 	"github.com/oschwald/geoip2-golang/v2"
 )
@@ -16,13 +16,13 @@ type ()
 const (
 	TimezoneHeader = "Timezone"
 	//TimezoneContextKey = "timezone"
-	LocationContextKey = "location"
+	ClientInfoContextKey = "client"
 )
 
-func LocationMiddleware(mmdb string) gin.HandlerFunc {
+func ClientInfoMiddleware(mmdb string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 
-		location, err := FindLocation(c, mmdb)
+		location, err := parseClientInfo(c, mmdb)
 
 		// We note the location error, but we store
 		// what was successfully determined so far
@@ -32,13 +32,16 @@ func LocationMiddleware(mmdb string) gin.HandlerFunc {
 
 		// Store *time.Location in Gin context
 
-		c.Set(LocationContextKey, location)
+		c.Set(ClientInfoContextKey, location)
 		c.Next()
 	}
 }
 
-func FindLocation(c *gin.Context, mmdb string) (*webloc.Location, error) {
-	location := &webloc.Location{Timezone: webloc.NoTimezone()}
+func parseClientInfo(c *gin.Context, mmdb string) (*ClientInfo, error) {
+	clientInfo, err := NewClientInfo(c)
+	if err != nil {
+		return clientInfo, fmt.Errorf("failed to get client info: %v", err)
+	}
 
 	// first use timezone header
 	tzHeader := c.GetHeader(TimezoneHeader)
@@ -48,7 +51,7 @@ func FindLocation(c *gin.Context, mmdb string) (*webloc.Location, error) {
 
 		// If heading present, throw error if invalid timezone
 		if err == nil {
-			location.Timezone = webloc.NewTimezone(tz)
+			clientInfo.Timezone = NewTimezone(tz)
 		}
 	}
 
@@ -56,40 +59,33 @@ func FindLocation(c *gin.Context, mmdb string) (*webloc.Location, error) {
 
 	db, err := geoip2.Open(mmdb)
 	if err != nil {
-		return location, errors.New("no geo ip database found")
+		return clientInfo, errors.New("no geo ip database found")
 	}
 
 	defer db.Close()
 
-	ip, err := webloc.GetRealClientIP(c)
+	record, err := db.City(clientInfo.IP)
 	if err != nil {
-		return location, fmt.Errorf("invalid IP address: %v", err)
-	}
-
-	log.Debug().Msgf("client IP: %v", ip)
-
-	record, err := db.City(ip)
-	if err != nil {
-		return location, errors.New("failed to get city record")
+		return clientInfo, errors.New("failed to get city record")
 	}
 
 	if !record.HasData() {
-		return location, errors.New("no data found for this IP")
+		return clientInfo, errors.New("no data found for this IP")
 	}
 
-	//location.Country = record.Country.Names.English
-	location.Country = record.Country.ISOCode
-	location.Region = record.Subdivisions[0].ISOCode //.Names.English
-	location.City = record.City.Names.English
+	//clientInfo.Country = record.Country.Names.English
+	clientInfo.Country = record.Country.ISOCode
+	clientInfo.Region = record.Subdivisions[0].ISOCode //.Names.English
+	clientInfo.City = record.City.Names.English
 
-	tz, err := webloc.ParseTimezone(record.Location.TimeZone)
+	tz, err := ParseTimezone(record.Location.TimeZone)
 
 	// If heading present, throw error if invalid timezone
 	if err != nil {
-		return location, errors.New("invalid timezone")
+		return clientInfo, errors.New("invalid timezone")
 	}
 
-	location.Timezone = tz
+	clientInfo.Timezone = tz
 
 	// For the moment we don't need coordinates
 	// if record.Location.HasCoordinates() {
@@ -97,21 +93,23 @@ func FindLocation(c *gin.Context, mmdb string) (*webloc.Location, error) {
 	// 	location.Longitude = *record.Location.Longitude
 	// }
 
-	return location, nil
+	return clientInfo, nil
 }
 
-func GetLocation(c *gin.Context) (*webloc.Location, error) {
-	loc, exists := c.Get(LocationContextKey)
+// GetClientInfo retrieves the client information from the Gin context.
+// Returns an error if the client information is not found or invalid.
+func GetClientInfo(c *gin.Context) (*ClientInfo, error) {
+	clientInfo, exists := c.Get(ClientInfoContextKey)
 
 	if !exists {
-		return nil, errors.New("location not found in context")
+		return nil, errors.New("client info not found in context")
 	}
 
-	if location, ok := loc.(*webloc.Location); ok {
-		return location, nil
+	if client, ok := clientInfo.(*ClientInfo); ok {
+		return client, nil
 	}
 
-	return nil, errors.New("invalid location in context")
+	return nil, errors.New("invalid client info in context")
 }
 
 // // GetTimezone retrieves the timezone from the Gin context.

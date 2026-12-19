@@ -1,4 +1,4 @@
-package location
+package client
 
 import (
 	"fmt"
