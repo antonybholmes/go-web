@@ -12,7 +12,7 @@ type (
 	ClientInfo struct {
 		sysdb.UUIDEntity
 		Location
-		IP        netip.Addr `json:"ip,omitempty"`
+		ClientIP  netip.Addr `json:"ip,omitempty"`
 		UserAgent string     `json:"user_agent,omitempty"`
 	}
 )
@@ -25,7 +25,7 @@ func NewClientInfo(c *gin.Context) (*ClientInfo, error) {
 
 	return &ClientInfo{
 		Timezone:  NoTimezone(),
-		IP:        ip,
+		ClientIP:  ip,
 		UserAgent: c.Request.UserAgent(),
 	}, nil
 }

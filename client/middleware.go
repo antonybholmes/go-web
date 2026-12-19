@@ -64,7 +64,7 @@ func parseClientInfo(c *gin.Context, mmdb string) (*ClientInfo, error) {
 
 	defer db.Close()
 
-	record, err := db.City(clientInfo.IP)
+	record, err := db.City(clientInfo.ClientIP)
 	if err != nil {
 		return clientInfo, errors.New("failed to get city record")
 	}
