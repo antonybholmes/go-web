@@ -58,6 +58,11 @@ func (a *EmailAddress) MarshalJSON() ([]byte, error) {
 }
 
 func (a *EmailAddress) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*a = EmailAddress{}
+		return nil
+	}
+
 	var raw string
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
@@ -74,7 +79,7 @@ func (a *EmailAddress) UnmarshalJSON(data []byte) error {
 
 func (a *EmailAddress) TextValue() (pgtype.Text, error) {
 	if a == nil || (a.Address == "" && a.Name == "") {
-		return pgtype.Text{Valid: false}, nil // Stores SQL NULL
+		return pgtype.Text{String: "", Valid: true}, nil // pgtype.Text{Valid: false}, nil // Stores SQL NULL
 	}
 
 	//log.Debug().Msgf("converting email address to pgtype.Text: %s", a.String())
