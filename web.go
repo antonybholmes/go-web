@@ -13,6 +13,8 @@ import (
 )
 
 type (
+	Permission string
+
 	UrlReq struct {
 		Url string `json:"url"`
 	}
