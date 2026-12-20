@@ -15,10 +15,12 @@ func NewCustomURL(raw string) (*CustomURL, error) {
 	if raw == "" {
 		return &CustomURL{URL: nil}, nil
 	}
+
 	parsed, err := url.Parse(raw)
 	if err != nil {
 		return nil, err
 	}
+
 	return &CustomURL{URL: parsed}, nil
 }
 
