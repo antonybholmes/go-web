@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/antonybholmes/go-sys/collections"
-	"github.com/antonybholmes/go-web"
 	webquery "github.com/antonybholmes/go-web/query"
 )
 
@@ -32,7 +31,7 @@ func MakePermissionsInClause(permissions []string, isAdmin bool, namedArgs *[]an
 
 // Replaces <<PERMISSIONS>> in query with the appropriate IN clause
 // and appends named args for use in sql query so it can be done in a safe way
-func MakePermissionsSql(query string, isAdmin bool, permissions []web.Permission, namedArgs *[]any) (string, error) {
+func MakePermissionsSql(query string, isAdmin bool, permissions []string, namedArgs *[]any) (string, error) {
 	//inClause := MakePermissionsInClause(permissions, isAdmin, namedArgs)
 
 	// (:is_admin = 1 OR p.name IN (<<PERMISSIONS>>))
