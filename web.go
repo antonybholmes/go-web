@@ -54,7 +54,7 @@ type (
 	// Represents a URL with an optional expiration time and display text
 	// to support signed urls.
 	SignedURL struct {
-		ExpiresAt time.Time `json:"expiresAt,omitempty"`
+		ExpiresAt time.Time `json:"expires,omitempty"`
 		URL       string    `json:"url"`
 		Filename  string    `json:"filename,omitempty"`
 	}
@@ -65,8 +65,8 @@ const (
 	//SESSION_ROLES      string = "roles"
 	SessionUser      = "user"
 	SessionCsrfToken = "csrfToken"
-	SessionCreatedAt = "createdAt"
-	SessionExpiresAt = "expiresAt"
+	SessionCreatedAt = "created"
+	SessionExpiresAt = "expires"
 
 	//CsrfMaxAgeMins   time.Duration = time.Minute * 10
 	HeaderXCsrfToken = "X-CSRF-Token"
