@@ -61,10 +61,6 @@ type (
 const (
 	//SESSION_PUBLICID   string = "publicId"
 	//SESSION_ROLES      string = "roles"
-	SessionUser      = "user"
-	SessionCsrfToken = "csrfToken"
-	SessionCreatedAt = "created"
-	SessionExpiresAt = "expires"
 
 	//CsrfMaxAgeMins   time.Duration = time.Minute * 10
 	HeaderXCsrfToken = "X-CSRF-Token"
@@ -337,4 +333,22 @@ func MakeOkResp(c *gin.Context, message string) {
 
 func MakeSuccessResp(c *gin.Context, message string, success bool) {
 	MakeDataResp(c, message, &SuccessResp{Success: success})
+}
+
+// Get retrieves a value of type T from the Gin context by key.
+// It returns the value and true if found and successfully cast, otherwise zero value and false.
+func Get[T any](c *gin.Context, key string) (T, bool) {
+	var v T
+
+	val, exists := c.Get(key)
+	if !exists || val == nil {
+		return v, false
+	}
+
+	tv, ok := val.(T)
+	if !ok {
+		return v, false
+	}
+
+	return tv, true
 }
