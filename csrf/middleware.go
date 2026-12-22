@@ -3,16 +3,19 @@ package csrf
 import (
 	"net/http"
 
-	"github.com/antonybholmes/go-sys/env"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/csrf"
 )
 
-func CSRFMiddleware(key string, trustedOrigins []string) gin.HandlerFunc {
+// Wraps a Gin handler with CSRF protection middleware.
+// key is the CSRF authentication key.
+// trustedOrigins is a list of trusted origins for CSRF protection.
+// Returns a Gin handler function that enforces CSRF protection.
+func CSRFMiddleware(key string, secure bool, trustedOrigins []string) gin.HandlerFunc {
 
 	protect := csrf.Protect(
 		[]byte(key),
-		csrf.Secure(env.IsProduction()),
+		csrf.Secure(secure),
 		csrf.TrustedOrigins(trustedOrigins), // Development only
 	)
 
