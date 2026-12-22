@@ -11,6 +11,7 @@ import (
 	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-web"
 	"github.com/antonybholmes/go-web/auth"
+	"github.com/antonybholmes/go-web/csrf"
 
 	"github.com/gin-gonic/gin"
 )
@@ -107,7 +108,7 @@ func CSRFValidateMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		headerToken := c.GetHeader(web.HeaderXCsrfToken)
+		headerToken := c.GetHeader(csrf.HeaderXCsrfToken)
 
 		if headerToken == "" || headerToken != csrfToken {
 			web.ForbiddenResp(c, ErrCSRFTokenInvalid)
@@ -133,10 +134,6 @@ func GenerateCSRFToken() (string, error) {
 
 	// make safe for URL and cookie, and remove padding
 	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-type CsrfTokenResp struct {
-	CsrfToken string `json:"csrfToken"`
 }
 
 func MakeNewCSRFTokenResp(c *gin.Context) (string, error) {
@@ -194,7 +191,7 @@ func MakeNewCSRFTokenResp(c *gin.Context) (string, error) {
 
 	//log.Debug().Msgf("Returning CSRF token: %s", csrfToken)
 
-	web.MakeDataResp(c, "", &CsrfTokenResp{
+	web.MakeDataResp(c, "", &csrf.CsrfTokenResp{
 		CsrfToken: csrfToken,
 	})
 

@@ -17,6 +17,7 @@ require (
 	github.com/gabriel-vasile/mimetype v1.4.17
 	github.com/gin-gonic/gin v1.12.0
 	github.com/golang-jwt/jwt/v5 v5.3.1
+	github.com/gorilla/csrf v1.7.3
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/panjf2000/ants v1.3.0
 	github.com/vmihailenco/msgpack/v5 v5.4.1
@@ -45,6 +46,7 @@ require (
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
 	github.com/goccy/go-json v0.12.0 // indirect
 	github.com/goccy/go-yaml v1.19.2 // indirect
+	github.com/gorilla/securecookie v1.1.2 // indirect
 	github.com/joho/godotenv v1.5.1 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
