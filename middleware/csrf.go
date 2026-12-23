@@ -56,6 +56,7 @@ func CSRFMiddleware(key string, secure bool, trustedOrigins []string) gin.Handle
 	protect := csrf.Protect(
 		[]byte(key),
 		csrf.Secure(secure),
+		csrf.SameSite(csrf.SameSiteNoneMode),
 		csrf.TrustedOrigins(trustedOrigins), // Development only
 		csrf.ErrorHandler(errorHandler),
 	)
