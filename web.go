@@ -38,6 +38,7 @@ type (
 		Copyright string `json:"copyright"`
 		Version   string `json:"version"`
 		Updated   string `json:"updated"`
+		Modified  string `json:"modified"`
 		Build     int    `json:"build"`
 	}
 
