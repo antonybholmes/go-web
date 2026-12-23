@@ -1,8 +1,10 @@
 package middleware
 
 import (
+	"fmt"
 	"net/http"
 
+	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-web"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/csrf"
@@ -39,10 +41,23 @@ func CSRFTokenResp(c *gin.Context) string {
 // Returns a Gin handler function that enforces CSRF protection.
 func CSRFMiddleware(key string, secure bool, trustedOrigins []string) gin.HandlerFunc {
 
+	errorHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reason := csrf.FailureReason(r)
+		log.Debug().
+			Err(reason).
+			Str("origin", r.Header.Get("Origin")).
+			Str("referer", r.Header.Get("Referer")).
+			Str("header_token", r.Header.Get("X-CSRF-Token")).
+			Msg("CSRF validation failed")
+
+		http.Error(w, fmt.Sprintf("CSRF Failed: %v", reason), http.StatusForbidden)
+	})
+
 	protect := csrf.Protect(
 		[]byte(key),
 		csrf.Secure(secure),
 		csrf.TrustedOrigins(trustedOrigins), // Development only
+		csrf.ErrorHandler(errorHandler),
 	)
 
 	return func(c *gin.Context) {
@@ -57,6 +72,7 @@ func CSRFMiddleware(key string, secure bool, trustedOrigins []string) gin.Handle
 		protect(next).ServeHTTP(c.Writer, c.Request)
 
 		if !called {
+			log.Debug().Msg("CSRF protection failed")
 			c.Abort()
 		}
 	}
