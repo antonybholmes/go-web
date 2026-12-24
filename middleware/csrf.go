@@ -43,11 +43,23 @@ func CSRFMiddleware(key string, secure bool, trustedOrigins []string) gin.Handle
 
 	errorHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reason := csrf.FailureReason(r)
+		headerToken := r.Header.Get("X-CSRF-Token")
+		cookie, cookieErr := r.Cookie("_gorilla_csrf")
+
+		cookieVal := ""
+		if cookieErr == nil {
+			cookieVal = cookie.Value
+		}
+
 		log.Debug().
 			Err(reason).
 			Str("origin", r.Header.Get("Origin")).
 			Str("referer", r.Header.Get("Referer")).
-			Str("header_token", r.Header.Get("X-CSRF-Token")).
+			Str("header_token", headerToken).
+			Int("header_token_len", len(headerToken)).
+			Bool("has_csrf_cookie", cookieErr == nil).
+			Int("cookie_len", len(cookieVal)).
+			Str("raw_cookies", r.Header.Get("Cookie")).
 			Msg("CSRF validation failed")
 
 		http.Error(w, fmt.Sprintf("CSRF Failed: %v", reason), http.StatusForbidden)
@@ -56,9 +68,11 @@ func CSRFMiddleware(key string, secure bool, trustedOrigins []string) gin.Handle
 	protect := csrf.Protect(
 		[]byte(key),
 		csrf.Secure(secure),
-		csrf.SameSite(csrf.SameSiteNoneMode),
+		// SameSite=None for cross-site requests
+		//csrf.SameSite(csrf.SameSiteNoneMode),
 		csrf.TrustedOrigins(trustedOrigins), // Development only
 		csrf.ErrorHandler(errorHandler),
+		csrf.Path("/"),
 	)
 
 	return func(c *gin.Context) {
