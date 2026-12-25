@@ -34,12 +34,13 @@ type (
 	}
 
 	AboutResp struct {
-		Name      string `json:"name"`
-		Copyright string `json:"copyright"`
-		Version   string `json:"version"`
-		Updated   string `json:"updated"`
-		Modified  string `json:"modified"`
-		Build     int    `json:"build"`
+		Name      string    `json:"name"`
+		Copyright string    `json:"copyright"`
+		Version   string    `json:"version"`
+		Updated   time.Time `json:"updated"`
+		//Modified  string `json:"modified"`
+		Build int    `json:"build"`
+		Hash  string `json:"hash"`
 	}
 
 	InfoResp struct {
