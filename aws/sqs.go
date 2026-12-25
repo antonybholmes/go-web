@@ -61,6 +61,7 @@ func (s *SQSStore) Send(ctx context.Context, payload []byte) error {
 	if _, err := s.Client.SendMessage(ctx, input); err != nil {
 		return fmt.Errorf("send SQS message: %w", err)
 	}
+
 	return nil
 }
 

@@ -88,27 +88,10 @@ func Generate6DigitCode() (string, error) {
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
+
 	for i := range b {
 		b[i] = digits[int(b[i])%10]
 	}
+
 	return string(b), nil
 }
-
-// func LoadECPrivateKey(path string) (*ecdsa.PrivateKey, error) {
-// 	keyData, err := os.ReadFile(path)
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	block, _ := pem.Decode(keyData)
-// 	if block == nil {
-// 		return nil, fmt.Errorf("failed to parse PEM block")
-// 	}
-
-// 	key, err := x509.ParseECPrivateKey(block.Bytes)
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	return key, nil
-// }

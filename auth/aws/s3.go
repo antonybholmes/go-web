@@ -47,7 +47,6 @@ func (s *S3KeyStore) LoadKeys(ctx context.Context) (*auth.KeyBundle, error) {
 	objMap := make(map[string]s3types.Object)
 
 	for _, item := range items {
-
 		keyFileInfo := auth.ParseKeyFilename(*item.Key)
 
 		objMap[keyFileInfo.KID] = item
@@ -68,7 +67,6 @@ func (s *S3KeyStore) LoadKeys(ctx context.Context) (*auth.KeyBundle, error) {
 	var signingCandidates []*auth.LoadedKey
 
 	for _, publicKF := range pubFiles {
-
 		pubPath := publicKF.Path
 
 		privateKF, ok := privateFiles[publicKF.KID]

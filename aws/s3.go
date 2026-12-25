@@ -262,14 +262,12 @@ func (s *S3Store) writeFilesToZip(ctx context.Context, keys []string, writer io.
 			return err
 		}
 
-		_, copyErr := io.Copy(zipFile, src)
-		closeErr := src.Close()
-
-		if copyErr != nil {
+		if _, copyErr := io.Copy(zipFile, src); copyErr != nil {
+			src.Close()
 			return copyErr
 		}
 
-		if closeErr != nil {
+		if closeErr := src.Close(); closeErr != nil {
 			return closeErr
 		}
 	}
