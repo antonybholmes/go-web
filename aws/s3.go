@@ -281,9 +281,7 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 		Key:    aws.String(key),
 	}
 
-	_, err := s.client.DeleteObject(ctx, &input)
-
-	if err != nil {
+	if _, err := s.client.DeleteObject(ctx, &input); err != nil {
 		return fmt.Errorf("delete S3 object: %w", err)
 	}
 
@@ -318,9 +316,7 @@ func (s *S3Store) Copy(ctx context.Context, sourceKey, destinationKey string) er
 		Key:        aws.String(destinationKey),
 	}
 
-	_, err := s.client.CopyObject(ctx, &input)
-
-	if err != nil {
+	if _, err := s.client.CopyObject(ctx, &input); err != nil {
 		return fmt.Errorf("copy S3 object: %w", err)
 	}
 

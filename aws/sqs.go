@@ -199,9 +199,7 @@ func (c *SQSConsumer) Consume(ctx context.Context,
 				}
 
 				// Pass off to the message processor
-				err = processMessage(ctx, message)
-
-				if err != nil {
+				if err = processMessage(ctx, message); err != nil {
 					log.Error().Msgf("error processing SQS message: %v", err)
 					return
 				}

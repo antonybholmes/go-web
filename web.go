@@ -34,13 +34,12 @@ type (
 	}
 
 	AboutResp struct {
+		Updated   time.Time `json:"updated"`
 		Name      string    `json:"name"`
 		Copyright string    `json:"copyright"`
 		Version   string    `json:"version"`
-		Updated   time.Time `json:"updated"`
-		//Modified  string `json:"modified"`
-		Build int    `json:"build"`
-		Hash  string `json:"hash"`
+		Hash      string    `json:"hash"`
+		Build     int       `json:"build"`
 	}
 
 	InfoResp struct {
@@ -123,6 +122,7 @@ func BindQueryAndJSON(c *gin.Context, obj any) error {
 	if err := c.ShouldBindJSON(obj); err != nil && err != io.EOF {
 		return err
 	}
+
 	return nil
 }
 
@@ -194,7 +194,6 @@ func ErrorResp(c *gin.Context, status int, err error) {
 		Code:    status,
 		Message: err.Error(),
 	})
-	//c.Abort()
 }
 
 // parses an "n" query param as an unsigned int returning
@@ -326,6 +325,7 @@ func MakeMsgpackResp[V any](c *gin.Context, message string, data V) {
 		})
 		return
 	}
+
 	c.Data(http.StatusOK, "application/msgpack", encoded)
 }
 

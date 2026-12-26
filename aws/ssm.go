@@ -155,6 +155,7 @@ func (s *SSMStore) ListParams(ctx context.Context,
 		if err != nil {
 			log.Fatal().Err(err).Msgf("Failed to list parameters for prefix: %s", prefix)
 		}
+
 		for _, param := range page.Parameters {
 			if (paramType == ParameterTypePublic && param.Type != types.ParameterTypeString) ||
 				(paramType == ParameterTypePrivate && param.Type != types.ParameterTypeSecureString) {

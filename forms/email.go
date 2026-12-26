@@ -111,6 +111,7 @@ func (a *EmailAddress) ToAddress() *mail.Address {
 	if a == nil {
 		return nil
 	}
+
 	return &mail.Address{
 		Name:    a.Name,
 		Address: a.Address,
@@ -140,6 +141,7 @@ func (a *EmailAddress) To() string {
 	if a == nil {
 		return ""
 	}
+
 	return a.Address
 }
 

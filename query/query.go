@@ -44,9 +44,11 @@ func ValidateKey(key string) (string, error) {
 	if len(key) == 0 || len(key) > maxKeyLength {
 		return "", errors.New("ValidateKey query parameter key length out of bounds")
 	}
+
 	if !validKeyRegex.MatchString(key) {
 		return "", errors.New("invalid query parameter key: must be lowercase alphanumeric")
 	}
+
 	return key, nil
 }
 
@@ -61,9 +63,11 @@ func ValidateValue(value string) (string, error) {
 	if len(value) > maxValueLength {
 		return "", errors.New("ValidateValue query parameter value length out of bounds")
 	}
+
 	if !validValueRegex.MatchString(value) {
 		return "", errors.New("invalid query parameter value: must be alphanumeric or one of @.:_- ")
 	}
+
 	return value, nil
 }
 
@@ -77,9 +81,11 @@ func ValidateLowerCaseValue(value string) (string, error) {
 	if len(value) > maxValueLength {
 		return "", errors.New("ValidateLowerCaseValue query parameter value length out of bounds")
 	}
+
 	if !validLowerCaseValueRegex.MatchString(value) {
 		return "", errors.New("invalid query parameter value: must be lowercase alphanumeric or one of @.:_- ")
 	}
+
 	return value, nil
 }
 
@@ -94,6 +100,7 @@ func ValidateUUID(value string) (uuid.UUID, error) {
 	if err != nil {
 		return uuid.Nil(), fmt.Errorf("invalid UUID: %s", value)
 	}
+
 	return id, nil
 }
 
@@ -118,6 +125,7 @@ func StringListValues(v string) ([]string, error) {
 
 		values[i] = part
 	}
+
 	return values, nil
 }
 
@@ -145,7 +153,6 @@ func FloatValue(v string) (float64, error) {
 	}
 
 	num, err := strconv.ParseFloat(v, 64)
-
 	if err != nil {
 		return 0, fmt.Errorf("invalid number: %s", v)
 	}
@@ -192,6 +199,7 @@ func UUIDListQuery(c *gin.Context, key string) ([]uuid.UUID, error) {
 			return nil, fmt.Errorf("invalid UUID: %s", part)
 		}
 	}
+
 	return uuids, nil
 }
 
@@ -257,5 +265,6 @@ func SplitIntQuery(c *gin.Context, key string) ([]int, error) {
 		}
 		ints[i] = num
 	}
+
 	return ints, nil
 }

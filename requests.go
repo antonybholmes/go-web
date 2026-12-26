@@ -12,9 +12,7 @@ func ParseIdParamsFromPost(c *gin.Context) (*ReqIdsParams, error) {
 
 	var params ReqIdsParams
 
-	err := c.Bind(&params)
-
-	if err != nil {
+	if err := c.Bind(&params); err != nil {
 		return nil, err
 	}
 
