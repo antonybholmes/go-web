@@ -224,7 +224,7 @@ func (s *S3Store) DownloadZip(ctx context.Context, keys []string, filepath strin
 
 // StreamZip streams the specified S3 objects as a ZIP archive to the HTTP response.
 func (s *S3Store) StreamZip(c *gin.Context, keys []string, filename string) {
-	c.Header(web.HeaderContentType, web.MimeTypeZip)
+	c.Header(web.HeaderContent, web.MimeTypeZip)
 	c.Header(web.HeaderContentDisposition, `attachment; filename="`+filename+`"`)
 
 	ctx := c.Request.Context()
@@ -296,7 +296,6 @@ func (s *S3Store) List(ctx context.Context, prefix string) ([]s3types.Object, er
 	}
 
 	output, err := s.client.ListObjectsV2(ctx, &input)
-
 	if err != nil {
 		return nil, fmt.Errorf("list S3 objects: %w", err)
 	}

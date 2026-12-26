@@ -126,7 +126,6 @@ func NewSQSConsumer(sender *SQSStore,
 	maxReceiveCount int,
 ) (*SQSConsumer, error) {
 	pool, err := ants.NewPool(threads)
-
 	if err != nil {
 		return nil, fmt.Errorf("unable to create worker pool with threads %d: %w", threads, err)
 	}

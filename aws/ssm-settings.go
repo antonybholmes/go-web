@@ -78,13 +78,10 @@ func (s *SSMSettingsStore) getSecureSetting(ctx context.Context, key string, mod
 // GetSecureAutoSetting decides if in prod or dev based on env and retrieves the
 // relevant secure setting from SSM with a /dev or /prod prefix based on the environment
 func (s *SSMSettingsStore) GetSecureAutoSetting(ctx context.Context, key string) string {
-
-	var mode ParameterMode
+	mode := ParameterModeDev
 
 	if env.IsProduction() {
 		mode = ParameterModeProd
-	} else {
-		mode = ParameterModeDev
 	}
 
 	log.Debug().Msgf("Auto secure setting for key: %s with mode: %s", key, mode)
@@ -95,13 +92,10 @@ func (s *SSMSettingsStore) GetSecureAutoSetting(ctx context.Context, key string)
 // GetAutoSetting decides if in prod or dev based on the environment and retrieves
 // the relevant setting from SSM with a /dev or /prod prefix based on the environment
 func (s *SSMSettingsStore) GetAutoSetting(ctx context.Context, key string) string {
-
-	var mode ParameterMode
+	mode := ParameterModeDev
 
 	if env.IsProduction() {
 		mode = ParameterModeProd
-	} else {
-		mode = ParameterModeDev
 	}
 
 	return s.GetSetting(ctx, key, mode)

@@ -158,14 +158,12 @@ func (p *FormParser) GetFormFileGroup(c *gin.Context, field string) ([]*FormFile
 		}
 
 		openedFile, err := file.Open()
-
 		if err != nil {
 			c.Request.MultipartForm.RemoveAll()
 			return nil, nil, err
 		}
 
 		mime, err := DetectMIME(openedFile)
-
 		if err != nil {
 			c.Request.MultipartForm.RemoveAll()
 			return nil, nil, err
@@ -225,15 +223,6 @@ func (p *FormParser) GetFormFile(c *gin.Context, field string) (*FormFile, error
 		}
 	}
 
-	// // clean up but seems unnecessary if no multipart form was created
-	// if p.c.Request.MultipartForm != nil {
-	// 	defer func() {
-	// 		if err := p.c.Request.MultipartForm.RemoveAll(); err != nil {
-	// 			log.Error().Msgf("remove multipart temporary files: %v", err)
-	// 		}
-	// 	}()
-	// }
-
 	if !ValidMetadata(file.Filename, 1024) {
 		return nil, errors.New("invalid file metadata")
 	}
@@ -246,7 +235,6 @@ func (p *FormParser) GetFormFile(c *gin.Context, field string) (*FormFile, error
 	}
 
 	content, err := file.Open()
-
 	if err != nil {
 		_ = cleanup()
 		return nil, err
@@ -254,7 +242,6 @@ func (p *FormParser) GetFormFile(c *gin.Context, field string) (*FormFile, error
 
 	// detect MIME type for the opened file
 	mime, err := DetectMIME(content)
-
 	if err != nil {
 		_ = cleanup()
 		return nil, err

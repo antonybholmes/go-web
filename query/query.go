@@ -137,7 +137,6 @@ func IntValue(v string) (int, error) {
 	}
 
 	num, err := strconv.Atoi(v)
-
 	if err != nil {
 		return 0, fmt.Errorf("invalid number: %s", v)
 	}
@@ -258,11 +257,13 @@ func SplitIntQuery(c *gin.Context, key string) ([]int, error) {
 
 	parts := strings.Split(param, ",")
 	ints := make([]int, len(parts))
+
 	for i, part := range parts {
 		num, err := IntValue(part)
 		if err != nil {
 			return nil, err
 		}
+
 		ints[i] = num
 	}
 

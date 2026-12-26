@@ -57,6 +57,49 @@ type (
 		URL       string    `json:"url"`
 		Filename  string    `json:"filename,omitempty"`
 	}
+
+	StatusResp struct {
+		Status int `json:"status" msgpack:"status"`
+	}
+
+	StatusMessageResp struct {
+		Message string `json:"message" msgpack:"message"`
+		Status  int    `json:"status" msgpack:"status"`
+	}
+
+	DataResp struct {
+		Data any `json:"data" msgpack:"data"`
+		StatusMessageResp
+	}
+
+	SuccessResp struct {
+		Success bool `json:"success"`
+	}
+
+	ValidResp struct {
+		Valid bool `json:"valid"`
+	}
+
+	JwtResp struct {
+		Jwt string `json:"jwt"`
+	}
+
+	RefreshTokenResp struct {
+		RefreshToken string `json:"refreshToken"`
+	}
+
+	AccessTokenResp struct {
+		AccessToken string `json:"accessToken"`
+	}
+
+	TokenResp struct {
+		Token string `json:"token"`
+	}
+
+	SignInResp struct {
+		RefreshToken string `json:"refreshToken"`
+		AccessToken  string `json:"accessToken"`
+	}
 )
 
 const (
@@ -72,7 +115,7 @@ const (
 
 	MimeTypeZip = "application/zip"
 
-	HeaderContentType        = "Content-Type"
+	HeaderContent            = "Content-Type"
 	HeaderContentDisposition = "Content-Disposition"
 )
 
@@ -188,8 +231,6 @@ func TooManyRequestsResp(c *gin.Context, err error) {
 }
 
 func ErrorResp(c *gin.Context, status int, err error) {
-	//c.Error(err).SetMeta(status)
-
 	c.Error(HTTPError{
 		Code:    status,
 		Message: err.Error(),
@@ -203,7 +244,6 @@ func ParseN(c *gin.Context, defaultN int) int {
 }
 
 func ParseNumParam(c *gin.Context, name string, defaultN int) int {
-
 	v := c.Query(name)
 
 	if v == "" {
@@ -220,7 +260,6 @@ func ParseNumParam(c *gin.Context, name string, defaultN int) int {
 }
 
 func ParseBoolParam(c *gin.Context, name string, defaultState bool) bool {
-
 	v := c.Query(name)
 
 	if v == "" {
@@ -246,49 +285,6 @@ func ParseOutput(c *gin.Context) string {
 	}
 
 	return "json" // default
-}
-
-type StatusResp struct {
-	Status int `json:"status" msgpack:"status"`
-}
-
-type StatusMessageResp struct {
-	Message string `json:"message" msgpack:"message"`
-	Status  int    `json:"status" msgpack:"status"`
-}
-
-type DataResp struct {
-	Data any `json:"data" msgpack:"data"`
-	StatusMessageResp
-}
-
-type SuccessResp struct {
-	Success bool `json:"success"`
-}
-
-type ValidResp struct {
-	Valid bool `json:"valid"`
-}
-
-type JwtResp struct {
-	Jwt string `json:"jwt"`
-}
-
-type RefreshTokenResp struct {
-	RefreshToken string `json:"refreshToken"`
-}
-
-type AccessTokenResp struct {
-	AccessToken string `json:"accessToken"`
-}
-
-type TokenResp struct {
-	Token string `json:"token"`
-}
-
-type SignInResp struct {
-	RefreshToken string `json:"refreshToken"`
-	AccessToken  string `json:"accessToken"`
 }
 
 func MakeDataResp[V any](c *gin.Context, message string, data V) {
@@ -337,7 +333,7 @@ func MakeSuccessResp(c *gin.Context, message string, success bool) {
 	MakeDataResp(c, message, &SuccessResp{Success: success})
 }
 
-// Get retrieves a value of type T from the Gin context by key.
+// Get retrieves a value of T from the Gin context by key.
 // It returns the value and true if found and successfully cast, otherwise zero value and false.
 func Get[T any](c *gin.Context, key string) (T, bool) {
 	var v T
