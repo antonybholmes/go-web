@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/antonybholmes/go-users/client"
 	"github.com/gin-gonic/gin"
 	"github.com/vmihailenco/msgpack/v5"
 )
@@ -33,18 +34,18 @@ type (
 		Code    int    `json:"-"`
 	}
 
-	AboutResp struct {
-		Updated   time.Time `json:"updated"`
-		Name      string    `json:"name"`
-		Copyright string    `json:"copyright"`
-		Version   string    `json:"version"`
-		Hash      string    `json:"hash"`
-		Build     int       `json:"build"`
-	}
+	// AboutResp struct {
+	// 	Updated   time.Time `json:"updated"`
+	// 	Name      string    `json:"name"`
+	// 	Copyright string    `json:"copyright"`
+	// 	Version   string    `json:"version"`
+	// 	Hash      string    `json:"hash"`
+	// 	Build     int       `json:"build"`
+	// }
 
 	InfoResp struct {
-		IpAddr string `json:"ipAddr"`
-		Arch   string `json:"arch"`
+		*client.ClientInfo
+		Arch string `json:"arch"`
 	}
 
 	// LowerString automatically normalizes bound values to lowercase.
@@ -53,7 +54,7 @@ type (
 	// Represents a URL with an optional expiration time and display text
 	// to support signed urls.
 	SignedURL struct {
-		ExpiresAt time.Time `json:"expires,omitempty"`
+		ExpiresAt time.Time `json:"expires,omitzero"`
 		URL       string    `json:"url"`
 		Filename  string    `json:"filename,omitempty"`
 	}
@@ -63,12 +64,12 @@ type (
 	}
 
 	StatusMessageResp struct {
-		Message string `json:"message" msgpack:"message"`
-		Status  int    `json:"status" msgpack:"status"`
+		Message string `json:"message,omitempty" msgpack:"message"`
+		Status  int    `json:"status,omitzero,omitempty" msgpack:"status"`
 	}
 
-	DataResp struct {
-		Data any `json:"data" msgpack:"data"`
+	DataResp[T any] struct {
+		Data T `json:"data,omitzero,omitempty" msgpack:"data"`
 		StatusMessageResp
 	}
 
@@ -287,28 +288,34 @@ func ParseOutput(c *gin.Context) string {
 	return "json" // default
 }
 
-func MakeDataResp[V any](c *gin.Context, message string, data V) {
-	c.JSON(
-		http.StatusOK,
-		DataResp{
+func MakeBasicDataResp[T any](c *gin.Context, data T) {
+	c.JSON(http.StatusOK,
+		DataResp[T]{
+			Status: http.StatusOK,
+			Data:   data,
+		})
+}
+
+func MakeDataResp[T any](c *gin.Context, message string, data T) {
+	c.JSON(http.StatusOK,
+		DataResp[T]{
 			Status:  http.StatusOK,
 			Message: message,
 			Data:    data,
 		})
 }
 
-func MakeAcceptedResp[V any](c *gin.Context, message string, data V) {
-	c.JSON(
-		http.StatusAccepted,
-		DataResp{
+func MakeAcceptedResp[T any](c *gin.Context, message string, data T) {
+	c.JSON(http.StatusAccepted,
+		DataResp[T]{
 			Status:  http.StatusAccepted,
 			Message: message,
 			Data:    data,
 		})
 }
 
-func MakeMsgpackResp[V any](c *gin.Context, message string, data V) {
-	resp := DataResp{
+func MakeMsgpackResp[T any](c *gin.Context, message string, data T) {
+	resp := DataResp[T]{
 		Status:  http.StatusOK,
 		Message: message,
 		Data:    data,
