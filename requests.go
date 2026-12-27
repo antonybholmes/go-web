@@ -18,3 +18,12 @@ func ParseIdParamsFromPost(c *gin.Context) (*ReqIdsParams, error) {
 
 	return &params, nil
 }
+
+func ParseParamsFromPost(c *gin.Context, params any) error {
+
+	if err := c.BindJSON(params); err != nil {
+		return err
+	}
+
+	return nil
+}

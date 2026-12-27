@@ -51,10 +51,10 @@ func (s *SSMSettingsStore) GetSetting(ctx context.Context, key string, mode Para
 	return s.ssmStore.GetValue(ctx, path.Join(s.prefix, string(mode), key))
 }
 
-func (s *SSMSettingsStore) GetJsonSetting(ctx context.Context,
+func (s *SSMSettingsStore) GetJsonSetting[T any](ctx context.Context,
 	key string,
 	mode ParameterMode,
-	v any) {
+	v *T) {
 	setting := s.GetSetting(ctx, key, mode)
 
 	if err := json.Unmarshal([]byte(setting), v); err != nil {

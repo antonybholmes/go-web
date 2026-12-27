@@ -69,9 +69,7 @@ func (p *JwtClaimsHMACParser) Parse(token string, claims jwt.Claims) error {
 	_, err := jwt.ParseWithClaims(token,
 		claims,
 		func(token *jwt.Token) (any, error) {
-			_, ok := token.Method.(*jwt.SigningMethodHMAC)
-
-			if !ok {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 			}
 

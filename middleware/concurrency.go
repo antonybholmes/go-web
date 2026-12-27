@@ -14,11 +14,9 @@ func ConcurrencyLimitMiddleware(maxConcurrent int64) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 		// 1. Try to grab 1 slot. Automatically stops waiting if the user cancels the request.
-		err := sem.Acquire(c.Request.Context(), 1)
-
-		// The default behavior is to just wait until a slot becomes available, but if
-		// there is an error acquiring a slot (e.g., the request was canceled), we respond with 503.
-		if err != nil {
+		if err := sem.Acquire(c.Request.Context(), 1); err != nil {
+			// The default behavior is to just wait until a slot becomes available, but if
+			// there is an error acquiring a slot (e.g., the request was canceled), we respond with 503.
 			c.AbortWithStatus(http.StatusServiceUnavailable)
 			return
 		}

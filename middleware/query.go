@@ -30,7 +30,6 @@ func ValidateQueryMiddleware() gin.HandlerFunc {
 					c.Abort()
 					return
 				}
-
 			}
 		}
 
