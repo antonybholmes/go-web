@@ -9,8 +9,8 @@ import (
 	"path"
 	"strings"
 
+	"github.com/antonybholmes/go-sys/env"
 	sysfiles "github.com/antonybholmes/go-sys/files"
-	"github.com/antonybholmes/go-sys/log"
 	"github.com/antonybholmes/go-web"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -76,7 +76,7 @@ func (s *S3Store) Upload(ctx context.Context,
 		return fmt.Errorf("put S3 object: %w", err)
 	}
 
-	log.Debug().Msgf("Uploaded S3 object: %s", key)
+	env.Debug().Msgf("Uploaded S3 object: %s", key)
 
 	return nil
 }
@@ -131,7 +131,7 @@ func (s *S3Store) ZipAndUpload(ctx context.Context,
 // ObjectReader returns an io.ReadCloser for reading the contents of an S3 object.
 // The caller is responsible for closing the reader.
 func (s *S3Store) ObjectReader(ctx context.Context, key string) (io.ReadCloser, error) {
-	log.Debug().
+	env.Debug().
 		Str("key", key).
 		Str("bucket", s.bucket.Name).
 		Msg("Reading S3 object")

@@ -19,7 +19,7 @@ import (
 	"uuid"
 
 	"github.com/MicahParks/jwkset"
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -105,7 +105,7 @@ func GenerateES384KeyPair(outDir string) (string, error) {
 
 // LoadKeysFromDir loads all <uuid>.pub.pem (and optional <uuid>.priv.pem) files from dir.
 func LoadKeysFromDir(ctx context.Context, dir string) (*KeyBundle, error) {
-	log.Debug().Msgf("Loading keys from directory: %s", dir)
+	env.Debug().Msgf("Loading keys from directory: %s", dir)
 
 	pubFiles, err := filepath.Glob(filepath.Join(dir, "*.public.pem"))
 	if err != nil {
@@ -124,7 +124,7 @@ func LoadKeysFromDir(ctx context.Context, dir string) (*KeyBundle, error) {
 
 		kid := keyFileInfo.KID
 
-		log.Debug().Msgf("Loading public key with KID: %s, path: %s", kid, pubPath)
+		env.Debug().Msgf("Loading public key with KID: %s, path: %s", kid, pubPath)
 
 		pubKey, alg, method := ParseECDSAPublicPEM(pubPath)
 
@@ -168,7 +168,7 @@ func LoadKeysFromDir(ctx context.Context, dir string) (*KeyBundle, error) {
 			return nil, err
 		}
 
-		log.Debug().Msgf("Loading private key with KID: %s, path: %s", kid, privatePath)
+		env.Debug().Msgf("Loading private key with KID: %s, path: %s", kid, privatePath)
 
 		privKey := ParseECDSAPrivatePEM(privatePath)
 
@@ -197,7 +197,7 @@ func LoadKeysFromDir(ctx context.Context, dir string) (*KeyBundle, error) {
 func ParseECDSAPublicPEM(path string) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		log.Fatal().Err(err).Msg("Failed to read public key PEM file")
+		env.Fatal().Err(err).Msg("Failed to read public key PEM file")
 	}
 
 	return ScanECDSAPublicPEM(b)
@@ -208,12 +208,12 @@ func ParseECDSAPublicPEM(path string) (crypto.PublicKey, jwkset.ALG, jwt.Signing
 func ScanECDSAPublicPEM(b []byte) (crypto.PublicKey, jwkset.ALG, jwt.SigningMethod) {
 	block, _ := pem.Decode(b)
 	if block == nil {
-		log.Fatal().Err(errors.New("invalid PEM block")).Msg("Failed to decode PEM block")
+		env.Fatal().Err(errors.New("invalid PEM block")).Msg("Failed to decode PEM block")
 	}
 
 	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
 	if err != nil {
-		log.Fatal().Err(err).Msg("Failed to parse PKIX public key")
+		env.Fatal().Err(err).Msg("Failed to parse PKIX public key")
 	}
 
 	switch k := pub.(type) {
@@ -226,19 +226,19 @@ func ScanECDSAPublicPEM(b []byte) (crypto.PublicKey, jwkset.ALG, jwt.SigningMeth
 		case elliptic.P521():
 			return k, jwkset.AlgES512, jwt.SigningMethodES512
 		default:
-			log.Fatal().Err(errors.New("unsupported elliptic curve")).Msg("Unsupported elliptic curve")
+			env.Fatal().Err(errors.New("unsupported elliptic curve")).Msg("Unsupported elliptic curve")
 		}
 
 	case *rsa.PublicKey:
 		// Enforce at least 2048-bit RSA (3072-bit+ recommended)
 		if k.N.BitLen() < 2048 {
-			log.Fatal().Err(errors.New("RSA key must be at least 2048 bits")).Msg("RSA key too short")
+			env.Fatal().Err(errors.New("RSA key must be at least 2048 bits")).Msg("RSA key too short")
 		}
 		// RS256 is standard for RSA JWKS; swap to AlgPS256 / SigningMethodPS256 if you prefer RSA-PSS
 		return k, jwkset.AlgRS256, jwt.SigningMethodRS256
 
 	default:
-		log.Fatal().Err(errors.New("unsupported public key type")).Msg("Unsupported public key type")
+		env.Fatal().Err(errors.New("unsupported public key type")).Msg("Unsupported public key type")
 	}
 
 	return nil, jwkset.AlgNone, nil
@@ -248,7 +248,7 @@ func ParseECDSAPrivatePEM(path string) crypto.Signer {
 
 	b, err := os.ReadFile(path)
 	if err != nil {
-		log.Fatal().Err(err).Msg("Failed to read private key PEM file")
+		env.Fatal().Err(err).Msg("Failed to read private key PEM file")
 	}
 
 	return ScanECDSAPrivatePEM(b)
@@ -264,7 +264,7 @@ func ScanECDSAPrivatePEM(b []byte) crypto.Signer {
 		return rsaPriv
 	}
 
-	log.Fatal().Err(errors.New("failed to parse private key as ECDSA or RSA")).Msg("Failed to parse private key")
+	env.Fatal().Err(errors.New("failed to parse private key as ECDSA or RSA")).Msg("Failed to parse private key")
 	return nil
 }
 
@@ -275,15 +275,15 @@ func ParseKeyFilename(path string) KeyFileInfo {
 
 	// Expect exactly 4 parts: [kid, method, "public"|"private", "pem"]
 	if len(parts) != 4 || parts[3] != "pem" {
-		log.Fatal().Err(errors.New("invalid key filename")).Msgf("Invalid key filename %q: expected <kid>.<method>.<public|private>.pem", base)
+		env.Fatal().Err(errors.New("invalid key filename")).Msgf("Invalid key filename %q: expected <kid>.<method>.<public|private>.pem", base)
 	}
 
 	if parts[0] == "" || parts[1] == "" {
-		log.Fatal().Err(errors.New("missing kid or method")).Msgf("Missing kid or method in filename %q", base)
+		env.Fatal().Err(errors.New("missing kid or method")).Msgf("Missing kid or method in filename %q", base)
 	}
 
 	if parts[2] != "public" && parts[2] != "private" {
-		log.Fatal().Err(errors.New("invalid key kind")).Msgf("Invalid key kind %q in %q: expected public or private", parts[2], base)
+		env.Fatal().Err(errors.New("invalid key kind")).Msgf("Invalid key kind %q in %q: expected public or private", parts[2], base)
 	}
 
 	return KeyFileInfo{

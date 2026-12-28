@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-web"
 	"github.com/aws/aws-sdk-go-v2/feature/cloudfront/sign"
 )
@@ -37,7 +37,7 @@ func (c *CloudFrontStore) PresignedURL(path string, expiresAt time.Time) (*web.S
 	// Url should form cleanly without duplicate slashes
 	// from domain and s3 key
 
-	log.Debug().Msgf("Generating presigned URL for domain %s, path %s with expiration %s", c.domain, path, expiresAt)
+	env.Debug().Msgf("Generating presigned URL for domain %s, path %s with expiration %s", c.domain, path, expiresAt)
 
 	url, err := url.JoinPath(c.domain, path)
 	if err != nil {

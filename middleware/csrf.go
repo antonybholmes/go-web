@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-web"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/csrf"
@@ -51,7 +51,7 @@ func CSRFMiddleware(key string, secure bool, trustedOrigins []string) gin.Handle
 			cookieVal = cookie.Value
 		}
 
-		log.Debug().
+		env.Debug().
 			Err(reason).
 			Str("origin", r.Header.Get("Origin")).
 			Str("referer", r.Header.Get("Referer")).
@@ -87,7 +87,7 @@ func CSRFMiddleware(key string, secure bool, trustedOrigins []string) gin.Handle
 		protect(next).ServeHTTP(c.Writer, c.Request)
 
 		if !called {
-			log.Debug().Msg("CSRF protection failed")
+			env.Debug().Msg("CSRF protection failed")
 			c.Abort()
 		}
 	}

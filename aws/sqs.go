@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 
 	"github.com/antonybholmes/go-sys"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -41,7 +41,8 @@ type (
 
 // NewSQSStore creates a new instance of SQSStore with the given SQS client and queue URL.
 func NewSQSStore(client *sqs.Client, queueURL string) *SQSStore {
-	log.Debug().Msgf("Creating SQS store for queue URL: %s", queueURL)
+	env.Debug().Msgf("Creating SQS store for queue URL: %s", queueURL)
+
 	return &SQSStore{
 		Client:       client,
 		QueueURL:     queueURL,
@@ -151,19 +152,19 @@ func NewSQSConsumer(sender *SQSStore,
 func (c *SQSConsumer) Consume(ctx context.Context,
 	processMessage func(ctx context.Context, message sqstypes.Message) error) {
 
-	log.Debug().Msgf("start sqs %s", c.Store.QueueURL)
+	env.Debug().Msgf("start sqs %s", c.Store.QueueURL)
 
 	for {
 		// pull as many messages as we have worker threads
 		messages, err := c.Store.Messages(ctx, c.Threads)
 
 		if err != nil {
-			log.Error().Msgf("failed to receive messages: %v", err)
+			env.Error().Msgf("failed to receive messages: %v", err)
 			c.backoff.Sleep()
 			continue
 		}
 
-		log.Debug().Msgf("received %d SQS messages on %s", len(messages), c.QueueName)
+		env.Debug().Msgf("received %d SQS messages on %s", len(messages), c.QueueName)
 
 		// process each message individually using the worker pool
 		for _, message := range messages {
@@ -172,20 +173,20 @@ func (c *SQSConsumer) Consume(ctx context.Context,
 				messageID := GetMessageID(message)
 
 				// immediately delete the message from the queue to prevent redelivery while processing
-				log.Debug().Msgf("deleting SQS message %s", messageID)
+				env.Debug().Msgf("deleting SQS message %s", messageID)
 				if err := c.Store.DeleteMessage(ctx, message); err != nil {
-					log.Error().Msgf("error deleting SQS message: %v", err)
+					env.Error().Msgf("error deleting SQS message: %v", err)
 				}
 
 				if message.Body == nil || message.ReceiptHandle == nil {
-					log.Error().Msgf("message %s has no body or receipt handle", messageID)
+					env.Error().Msgf("message %s has no body or receipt handle", messageID)
 					return
 				}
 
 				receiveCount, err := GetReceiveCount(message)
 
 				if err != nil {
-					log.Error().Msgf("error getting receive count for SQS message: %v", err)
+					env.Error().Msgf("error getting receive count for SQS message: %v", err)
 					return
 				}
 
@@ -193,21 +194,21 @@ func (c *SQSConsumer) Consume(ctx context.Context,
 				if c.MaxReceiveCount > 0 && receiveCount > c.MaxReceiveCount {
 					_ = c.Store.DeleteMessage(ctx, message)
 
-					log.Warn().Msgf("SQS message %s has been received %d times", messageID, receiveCount)
+					env.Warn().Msgf("SQS message %s has been received %d times", messageID, receiveCount)
 					return
 				}
 
 				// Pass off to the message processor
 				if err = processMessage(ctx, message); err != nil {
-					log.Error().Msgf("error processing SQS message: %v", err)
+					env.Error().Msgf("error processing SQS message: %v", err)
 					return
 				}
 
-				log.Debug().Msgf("processed SQS message successfully: %s", messageID)
+				env.Debug().Msgf("processed SQS message successfully: %s", messageID)
 			})
 
 			if submitErr != nil {
-				log.Error().Msgf("failed to submit SQS message: %v", submitErr)
+				env.Error().Msgf("failed to submit SQS message: %v", submitErr)
 			}
 		}
 	}

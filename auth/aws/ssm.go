@@ -16,7 +16,7 @@ import (
 	"uuid"
 
 	"github.com/MicahParks/jwkset"
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-web/auth"
 	"github.com/antonybholmes/go-web/aws"
 	awsweb "github.com/antonybholmes/go-web/aws"
@@ -77,13 +77,13 @@ func (s *SSMKeyStore) GenerateES384KeyPair(ctx context.Context) string {
 	// 2. Generate a P-384 (ES384) ECDSA key pair
 	privKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
-		log.Fatal().Err(err).Msg("Failed to generate ECDSA key")
+		env.Fatal().Err(err).Msg("Failed to generate ECDSA key")
 	}
 
 	// 3. Marshal and write private key (PKCS#8) with strict 0600 permissions
 	privDER, err := x509.MarshalPKCS8PrivateKey(privKey)
 	if err != nil {
-		log.Fatal().Err(err).Msg("Failed to marshal private key")
+		env.Fatal().Err(err).Msg("Failed to marshal private key")
 	}
 
 	privPEM := pem.EncodeToMemory(&pem.Block{
@@ -98,7 +98,7 @@ func (s *SSMKeyStore) GenerateES384KeyPair(ctx context.Context) string {
 	// 4. Marshal and write public key (PKIX / SPKI)
 	pubDER, err := x509.MarshalPKIXPublicKey(&privKey.PublicKey)
 	if err != nil {
-		log.Fatal().Err(err).Msg("Failed to marshal public key")
+		env.Fatal().Err(err).Msg("Failed to marshal public key")
 	}
 
 	pubPEM := pem.EncodeToMemory(&pem.Block{
@@ -108,7 +108,7 @@ func (s *SSMKeyStore) GenerateES384KeyPair(ctx context.Context) string {
 
 	pubPath := kid + ".es384.public.pem"
 
-	log.Debug().Msgf("Adding public key to SSM at path: %s", pubPath)
+	env.Debug().Msgf("Adding public key to SSM at path: %s", pubPath)
 
 	s.AddPEM(ctx, pubPath, pubPEM, false)
 
@@ -137,7 +137,7 @@ func (s *SSMKeyStore) GetPublicPEM(ctx context.Context, key string) (crypto.Publ
 func (s *SSMKeyStore) GetPrivatePEM(ctx context.Context, key string) crypto.Signer {
 	key = path.Join(s.prefix, key)
 
-	log.Debug().Msgf("Fetching private key from SSM at path: %s", key)
+	env.Debug().Msgf("Fetching private key from SSM at path: %s", key)
 	pemBytes := s.ssmStore.GetSecureParam(ctx, key)
 
 	pemData := []byte(*pemBytes.Parameter.Value)
@@ -149,7 +149,7 @@ func (s *SSMKeyStore) LoadKeyBundle(ctx context.Context) *auth.KeyBundle {
 	keys := s.LoadKeys(ctx)
 
 	if len(keys) == 0 {
-		log.Fatal().Err(errors.New("no keys loaded")).Msg("No keys loaded in SSM")
+		env.Fatal().Err(errors.New("no keys loaded")).Msg("No keys loaded in SSM")
 	}
 
 	store := jwkset.NewMemoryStorage()
@@ -165,11 +165,11 @@ func (s *SSMKeyStore) LoadKeyBundle(ctx context.Context) *auth.KeyBundle {
 		})
 
 		if err != nil {
-			log.Fatal().Err(err).Msg("Failed to create JWK from public key")
+			env.Fatal().Err(err).Msg("Failed to create JWK from public key")
 		}
 
 		if err := store.KeyWrite(ctx, jwk); err != nil {
-			log.Fatal().Err(err).Msg("Failed to write JWK to store")
+			env.Fatal().Err(err).Msg("Failed to write JWK to store")
 		}
 
 		allKeys[key.KID] = key
@@ -185,7 +185,7 @@ func (s *SSMKeyStore) LoadKeyBundle(ctx context.Context) *auth.KeyBundle {
 func (s *SSMKeyStore) CurrrentKey(ctx context.Context) *auth.LoadedKey {
 	keys := s.LoadKeys(ctx)
 	if len(keys) == 0 {
-		log.Fatal().Err(errors.New("no keys loaded")).Msg("No keys loaded in SSM")
+		env.Fatal().Err(errors.New("no keys loaded")).Msg("No keys loaded in SSM")
 	}
 	return keys[0]
 }
@@ -227,7 +227,7 @@ func (s *SSMKeyStore) RefreshKeys(ctx context.Context) []*auth.LoadedKey {
 	}
 
 	if len(pubFiles) == 0 {
-		log.Fatal().Err(errors.New("no public key files found")).Msgf("no public key files found in %s", s.ssmStore.Prefix())
+		env.Fatal().Err(errors.New("no public key files found")).Msgf("no public key files found in %s", s.ssmStore.Prefix())
 	}
 
 	var keys []*auth.LoadedKey
@@ -239,7 +239,7 @@ func (s *SSMKeyStore) RefreshKeys(ctx context.Context) []*auth.LoadedKey {
 		privateKF, ok := privateFiles[publicKF.KID]
 
 		if !ok {
-			log.Fatal().Err(errors.New("no matching private key found")).Msgf("no matching private key found for KID: %s", publicKF.KID)
+			env.Fatal().Err(errors.New("no matching private key found")).Msgf("no matching private key found for KID: %s", publicKF.KID)
 		}
 
 		kid := publicKF.KID
@@ -248,7 +248,7 @@ func (s *SSMKeyStore) RefreshKeys(ctx context.Context) []*auth.LoadedKey {
 
 		pubKey, alg, method := auth.ScanECDSAPublicPEM(publicBytes)
 
-		log.Debug().Msgf("Loaded public key with KID: %s, alg: %s, method: %s", kid, alg, method)
+		env.Debug().Msgf("Loaded public key with KID: %s, alg: %s, method: %s", kid, alg, method)
 
 		entry := auth.LoadedKey{
 			KID:       kid,
@@ -258,7 +258,7 @@ func (s *SSMKeyStore) RefreshKeys(ctx context.Context) []*auth.LoadedKey {
 			ModTime:   item.LastModifiedDate.UnixNano(),
 		}
 
-		log.Debug().Msgf("Loading private key with KID: %s, path: %s", kid, privateKF)
+		env.Debug().Msgf("Loading private key with KID: %s, path: %s", kid, privateKF)
 
 		privateItem := privateObjMap[privateKF.KID]
 		privateBytes := []byte(*privateItem.Value)
@@ -270,7 +270,7 @@ func (s *SSMKeyStore) RefreshKeys(ctx context.Context) []*auth.LoadedKey {
 	}
 
 	if len(keys) == 0 {
-		log.Fatal().Err(errors.New("no matching *.private.pem found for signing")).Msg("No keys found")
+		env.Fatal().Err(errors.New("no matching *.private.pem found for signing")).Msg("No keys found")
 	}
 
 	// Pick the newest key pair as the active signing key

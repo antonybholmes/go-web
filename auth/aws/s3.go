@@ -16,7 +16,7 @@ import (
 	"uuid"
 
 	"github.com/MicahParks/jwkset"
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-web/auth"
 	"github.com/antonybholmes/go-web/aws"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
@@ -101,7 +101,7 @@ func (s *S3KeyStore) LoadKeys(ctx context.Context) (*auth.KeyBundle, error) {
 			return nil, err
 		}
 
-		log.Debug().Msgf("Loading public key with KID: %s, path: %s", kid, pubPath)
+		env.Debug().Msgf("Loading public key with KID: %s, path: %s", kid, pubPath)
 
 		pubKey, alg, method := auth.ScanECDSAPublicPEM(publicBytes)
 
@@ -131,7 +131,7 @@ func (s *S3KeyStore) LoadKeys(ctx context.Context) (*auth.KeyBundle, error) {
 			ModTime:   pubObj.LastModified.UnixNano(),
 		}
 
-		log.Debug().Msgf("Loading private key with KID: %s, path: %s", kid, privateKF)
+		env.Debug().Msgf("Loading private key with KID: %s, path: %s", kid, privateKF)
 
 		privKey := auth.ScanECDSAPrivatePEM(privateBytes)
 

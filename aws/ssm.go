@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
@@ -48,7 +48,7 @@ func (s *SSMStore) DeleteParam(ctx context.Context, name string) (*ssm.DeletePar
 func (s *SSMStore) GetSecureParam(ctx context.Context, name string) *ssm.GetParameterOutput {
 	key := s.formatKey(name)
 
-	log.Debug().Msgf("Getting secure parameter for key: %s", key)
+	env.Debug().Msgf("Getting secure parameter for key: %s", key)
 
 	input := &ssm.GetParameterInput{
 		Name:           aws.String(key),
@@ -57,7 +57,7 @@ func (s *SSMStore) GetSecureParam(ctx context.Context, name string) *ssm.GetPara
 
 	param, err := s.client.GetParameter(ctx, input)
 	if err != nil {
-		log.Fatal().Err(err).Msgf("Failed to get secure parameter for key: %s", key)
+		env.Fatal().Err(err).Msgf("Failed to get secure parameter for key: %s", key)
 	}
 
 	return param
@@ -70,7 +70,7 @@ func (s *SSMStore) GetSecureBase64(ctx context.Context, name string) []byte {
 
 	bytes, err := base64.StdEncoding.DecodeString(v)
 	if err != nil {
-		log.Fatal().Err(err).Msgf("Failed to decode base64 for key: %s", name)
+		env.Fatal().Err(err).Msgf("Failed to decode base64 for key: %s", name)
 	}
 
 	return bytes
@@ -97,7 +97,7 @@ func (s *SSMStore) GetParam(ctx context.Context, name string) *ssm.GetParameterO
 
 	param, err := s.client.GetParameter(ctx, input)
 	if err != nil {
-		log.Fatal().Err(err).Msgf("Failed to get parameter for key: %s", name)
+		env.Fatal().Err(err).Msgf("Failed to get parameter for key: %s", name)
 	}
 
 	return param
@@ -115,8 +115,9 @@ func (s *SSMStore) AddParam(ctx context.Context, name string, value string) *ssm
 
 	param, err := s.client.PutParameter(ctx, input)
 	if err != nil {
-		log.Fatal().Err(err).Msgf("Failed to add parameter for key: %s", name)
+		env.Fatal().Err(err).Msgf("Failed to add parameter for key: %s", name)
 	}
+
 	return param
 }
 
@@ -132,8 +133,9 @@ func (s *SSMStore) AddSecureParam(ctx context.Context, name string, value string
 
 	param, err := s.client.PutParameter(ctx, input)
 	if err != nil {
-		log.Fatal().Err(err).Msgf("Failed to add secure parameter for key: %s", name)
+		env.Fatal().Err(err).Msgf("Failed to add secure parameter for key: %s", name)
 	}
+
 	return param
 }
 
@@ -153,7 +155,7 @@ func (s *SSMStore) ListParams(ctx context.Context,
 	for paginator.HasMorePages() {
 		page, err := paginator.NextPage(ctx)
 		if err != nil {
-			log.Fatal().Err(err).Msgf("Failed to list parameters for prefix: %s", prefix)
+			env.Fatal().Err(err).Msgf("Failed to list parameters for prefix: %s", prefix)
 		}
 
 		for _, param := range page.Parameters {

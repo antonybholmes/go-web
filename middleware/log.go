@@ -3,7 +3,7 @@ package middleware
 import (
 	"time"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/gin-gonic/gin"
 )
 
@@ -17,9 +17,9 @@ func LoggingMiddleware() gin.HandlerFunc {
 		c.Next()
 
 		status := c.Writer.Status()
-		event := log.Info()
+		event := env.Info()
 		if status >= 500 {
-			event = log.Error()
+			event = env.Error()
 		}
 
 		event.

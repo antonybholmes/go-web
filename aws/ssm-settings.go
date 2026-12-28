@@ -6,7 +6,6 @@ import (
 	"path"
 
 	"github.com/antonybholmes/go-sys/env"
-	"github.com/antonybholmes/go-sys/log"
 )
 
 type (
@@ -58,7 +57,7 @@ func (s *SSMSettingsStore) GetJsonSetting[T any](ctx context.Context,
 	setting := s.GetSetting(ctx, key, mode)
 
 	if err := json.Unmarshal([]byte(setting), v); err != nil {
-		log.Fatal().Err(err).Msgf("Failed to unmarshal JSON setting for key: %s", key)
+		env.Fatal().Err(err).Msgf("Failed to unmarshal JSON setting for key: %s", key)
 	}
 }
 
@@ -84,7 +83,7 @@ func (s *SSMSettingsStore) GetSecureAutoSetting(ctx context.Context, key string)
 		mode = ParameterModeProd
 	}
 
-	log.Debug().Msgf("Auto secure setting for key: %s with mode: %s", key, mode)
+	env.Debug().Msgf("Auto secure setting for key: %s with mode: %s", key, mode)
 
 	return s.getSecureSetting(ctx, key, mode)
 }

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/antonybholmes/go-sys"
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -167,7 +167,8 @@ func GetNameFromEmail(email *EmailAddress) string {
 		return email.Name
 	}
 
-	log.Debug().Msgf("Name not provided, guessing from email address: %s", email.Address)
+	env.Debug().Msgf("Name not provided, guessing from email address: %s", email.Address)
+
 	// Guess the first name from the email address.
 	name := strings.Split(email.Address, "@")[0]
 

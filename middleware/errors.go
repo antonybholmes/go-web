@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"runtime/debug"
 
-	"github.com/antonybholmes/go-sys/log"
+	"github.com/antonybholmes/go-sys/env"
 	"github.com/antonybholmes/go-web"
 	"github.com/gin-gonic/gin"
 )
@@ -35,7 +35,7 @@ func ErrorHandlerMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				log.Error().Msgf("request panic: %v\n%s", recovered, debug.Stack())
+				env.Error().Msgf("request panic: %v\n%s", recovered, debug.Stack())
 				c.Abort()
 
 				if !c.Writer.Written() {
@@ -60,7 +60,7 @@ func ErrorHandlerMiddleware() gin.HandlerFunc {
 		// If the response has already been written,
 		// we cannot modify it, so we log the error and abort further processing.
 		if c.Writer.Written() {
-			log.Error().Msgf("request error after response started: %v", err)
+			env.Error().Msgf("request error after response started: %v", err)
 			c.Abort()
 			return
 		}
@@ -79,11 +79,11 @@ func ErrorHandlerMiddleware() gin.HandlerFunc {
 		case errors.As(err, &httpErrPtr) && httpErrPtr != nil:
 			status, message = httpErrPtr.Code, httpErrPtr.Message
 		default:
-			log.Error().Msgf("unhandled request error: %v", err)
+			env.Error().Msgf("unhandled request error: %v", err)
 		}
 
 		if status < 400 || status > 599 {
-			log.Error().Msgf("invalid HTTP error status %d: %v", status, err)
+			env.Error().Msgf("invalid HTTP error status %d: %v", status, err)
 			status = http.StatusInternalServerError
 			message = "internal server error"
 		}
