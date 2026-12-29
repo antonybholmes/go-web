@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/antonybholmes/go-users/client"
 	"github.com/gin-gonic/gin"
 	"github.com/vmihailenco/msgpack/v5"
 )
@@ -42,11 +41,6 @@ type (
 	// 	Hash      string    `json:"hash"`
 	// 	Build     int       `json:"build"`
 	// }
-
-	InfoResp struct {
-		*client.ClientInfo
-		Arch string `json:"arch"`
-	}
 
 	// LowerString automatically normalizes bound values to lowercase.
 	LowerString string
@@ -108,7 +102,8 @@ const (
 	//SESSION_ROLES      string = "roles"
 
 	//CsrfMaxAgeMins   time.Duration = time.Minute * 10
-	HeaderXCsrfToken = "X-CSRF-Token"
+	HeaderXCsrfToken    = "X-CSRF-Token"
+	HeaderXOriginVerify = "X-Origin-Verify"
 
 	// Default separator for concatenating multiple values in a single string, such as in cookies or keys.
 	// Using a constant ensures consistency across the codebase and makes it easy to change if needed.

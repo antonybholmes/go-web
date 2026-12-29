@@ -7,8 +7,8 @@ replace github.com/antonybholmes/go-mailer => ../go-mailer
 replace github.com/antonybholmes/go-sys => ../go-sys
 
 require (
-	github.com/MicahParks/jwkset v0.12.0
-	github.com/antonybholmes/go-sys v0.0.0-20260616152946-01b9b0d3a79b
+	github.com/MicahParks/jwkset v0.13.0
+	github.com/antonybholmes/go-sys v0.0.0-20261225235732-f3fe248be040
 	github.com/aws/aws-sdk-go-v2 v1.49.0
 	github.com/aws/aws-sdk-go-v2/feature/cloudfront/sign v1.12.12
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.116.0
@@ -16,12 +16,12 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssm v1.84.3
 	github.com/gabriel-vasile/mimetype v1.4.17
 	github.com/gin-gonic/gin v1.12.0
-	github.com/golang-jwt/jwt/v5 v5.3.1
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/gorilla/csrf v1.7.3
 	github.com/jackc/pgx/v5 v5.14.0
 	github.com/panjf2000/ants v1.3.0
 	github.com/vmihailenco/msgpack/v5 v5.4.1
-	github.com/xyproto/randomstring v1.2.0
+	github.com/xyproto/randomstring v1.2.1
 	golang.org/x/sync v0.25.0
 	golang.org/x/text v0.45.0
 )
@@ -68,7 +68,7 @@ require (
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
-	golang.org/x/time v0.9.0 // indirect
+	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 )
